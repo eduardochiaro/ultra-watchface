@@ -63,7 +63,7 @@ typedef enum {
   COMP_SECONDS,   // drawn over the cached face, see center_seconds_draw
   COMP_SECONDS_PLAIN,
   COMP_AMPM,      // subdials only: AM or PM, in either clock style
-  COMP_RETIRED_55, // kept for the next calendar event, from the phone's calendar plugin: see explore/plugins
+  COMP_EVENT,     // the next calendar event, from the phone's calendar plugin
   COMP_ALARM,     // the watch's next alarm; emery, flint and gabbro only, "--" elsewhere
   COMP_BLUETOOTH, // the phone connected or not
   COMP_QUIET,     // quiet time on or off
@@ -139,6 +139,7 @@ void comp_pressure_draw(GContext *ctx, const Slot *s);
 void comp_rain_hourly_draw(GContext *ctx, const Slot *s);
 void comp_weather_draw(GContext *ctx, const Slot *s);
 void comp_weather_temp_draw(GContext *ctx, const Slot *s);
+void comp_event_draw(GContext *ctx, const Slot *s);
 void comp_alarm_draw(GContext *ctx, const Slot *s);
 void comp_bluetooth_draw(GContext *ctx, const Slot *s);
 void comp_quiet_draw(GContext *ctx, const Slot *s);
@@ -152,6 +153,11 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i);  // i: 0..API_MAX-1
 void api_init(void);
 // True when the message carried one.
 bool api_handle_message(DictionaryIterator *iter);
+
+// The next calendar event: what the phone last sent (src/pkjs/calendar.js).
+void event_init(void);
+// True when the message carried one.
+bool event_handle_message(DictionaryIterator *iter);
 
 int step_pct(void);  // today's steps toward the goal, in %
 
@@ -237,6 +243,7 @@ void center_pressure_draw(GContext *ctx, GPoint c);
 void center_rain_hourly_draw(GContext *ctx, GPoint c);
 void center_weather_draw(GContext *ctx, GPoint c);
 void center_weather_temp_draw(GContext *ctx, GPoint c);
+void center_event_draw(GContext *ctx, GPoint c);
 void center_alarm_draw(GContext *ctx, GPoint c);
 void center_bluetooth_draw(GContext *ctx, GPoint c);
 void center_quiet_draw(GContext *ctx, GPoint c);

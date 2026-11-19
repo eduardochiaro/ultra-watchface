@@ -28,6 +28,7 @@ var COMPLICATIONS = [
   { group: 'Time and date', label: 'Week', value: 37 },
   { group: 'Time and date', label: 'Progress', value: 38 },
   { group: 'Time and date', label: 'Days until / since', value: 41 },
+  { group: 'Time and date', label: 'Next event', value: 55 },  // the phone's calendar plugin, src/pkjs/calendar.js
   { group: 'Time and date', label: 'Next alarm', value: 56 },  // the watch's own; hidden where it has none, ALARM_PLATFORMS
   { group: 'Sun and moon', label: 'Sunrise / sunset', value: 23 },
   { group: 'Sun and moon', label: 'Moon phase', value: 35 },
@@ -69,6 +70,7 @@ var CENTER_COMPLICATIONS = [
   { group: 'Time and date', label: 'Week', value: 37 },
   { group: 'Time and date', label: 'Progress', value: 38 },
   { group: 'Time and date', label: 'Days until / since', value: 41 },
+  { group: 'Time and date', label: 'Next event', value: 55 },  // the phone's calendar plugin, src/pkjs/calendar.js
   { group: 'Time and date', label: 'Next alarm', value: 56 },  // the watch's own; hidden where it has none, ALARM_PLATFORMS
   { group: 'Sun and moon', label: 'Sunrise / sunset', value: 23 },
   { group: 'Sun and moon', label: 'Moon phase', value: 35 },

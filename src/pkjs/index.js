@@ -2,6 +2,7 @@ var PAGE = require('./page');  // config.html + config.js, built in by npm run b
 var config = require('./config');
 var getWeather = require('./weather');
 var api = require('./api');
+var calendar = require('./calendar');
 var send = require('./send');
 
 var weatherTimer;
@@ -29,6 +30,7 @@ Pebble.addEventListener('appmessage', function(e) {
 Pebble.addEventListener('ready', function() {
   getWeather();
   api.start();
+  calendar.start();
   scheduleWeather();
 });
 
@@ -62,6 +64,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
   send(config.toMessage(settings), function() {
     getWeather();
     api.start();
+    calendar.start();
   }, function(err) {
     console.log('Settings send failed: ' + JSON.stringify(err));
   });

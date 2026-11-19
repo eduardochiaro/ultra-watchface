@@ -618,6 +618,12 @@
 	function sunTime(m) { return Math.trunc(m / 60) + ":" + ("0" + m % 60).slice(-2); }
 	// clock_text() in clock.c, 24h; zone_now(): the same, `offset` minutes from UTC
 	function clock(h, m) { return ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2); }
+	// event.c's, for a sample event at the next half hour: the phone's calendar is not here
+	function sampleEvent(now) {
+		var at = new Date(now.getTime());
+		at.setMinutes(now.getMinutes() < 30 ? 30 : 60, 0, 0);
+		return { name: "Standup", when: sunTime(at.getHours() * 60 + at.getMinutes()), pct: 100 - (at - now) / 36000 };
+	}
 	function zoneClock(now, offset) {
 		var z = new Date(now.getTime() + offset * 60000);
 		return clock(z.getUTCHours(), z.getUTCMinutes());
@@ -995,6 +1001,14 @@
 					along(name, mid(s), s.r + g.THUMB + 2, g.TEXT + 2, C.white);
 				}
 				along(days, mid(s), s.r, fitCap(days, g.TEXT + 2, slen(s)), C.white);
+			}
+			// comp_event_draw: like the countdown, the time on the arc, the name beside it; round: one line
+			if (id === 55) {
+				var ev = sampleEvent(now), line = g.round ? ev.when + " " + ev.name : ev.when;
+				if (!g.round) {
+					along(ev.name, mid(s), s.r + g.THUMB + 2, fitCap(ev.name, g.TEXT + 2, slen(s)), C.white);
+				}
+				along(line, mid(s), s.r, fitCap(line, g.TEXT + 2, slen(s)), C.white);
 			}
 			if (id === 44) {
 				// comp_pressure_draw: no gauge, the value along the arc, the unit for an icon; round: one line, "1013 hPa"
@@ -1421,6 +1435,13 @@
 				fit(t, [c[0], c[1] - 9], SS + 1, 2 * g.SUB_R, C.accent);
 				fit(cd[0], [c[0], c[1] + (t ? 1 : -2)], ST + 3, 2 * g.SUB_R, C.white);
 				fit(cd[1], [c[0], c[1] + SL + 1], SS, 2 * g.SUB_R, C.lg);
+			},
+			// center_event_draw: the ring fills over the hour before it, the name small in orange, the time under it
+			55: function (c) {
+				var ev = sampleEvent(now);
+				gauge(c, ev.pct, C.accent);
+				fit(ev.name.slice(0, 6), [c[0], c[1] - 7], SS + 1, INNER, C.accent);
+				fit(ev.when, [c[0], c[1] + 2], ST, INNER, C.white);
 			},
 			// center_pressure_draw: the unit above the value, no min and max
 			44: function (c) {

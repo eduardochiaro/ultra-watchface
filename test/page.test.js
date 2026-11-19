@@ -41,6 +41,18 @@ var long = buildMessage({ type: 0, header: '{{unit}}!', text: 'Living room {{res
 assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 pp'], 'header pattern, 4 characters; text 20');
 assert.strictEqual(buildMessage({ type: 0, header: '{{unit}}', text: '' }, 0, null).API_NAME, '--', 'header pattern, no response');
 
+// Next event: the first timed one, not the all-day one before it; nothing coming, start 0
+var eventMessage = require('../src/pkjs/calendar').buildMessage;
+function ev(name, start, end, allDay) {
+  return { instanceId: name, properties: { name: { shortText: { text: name }, longText: { text: name } }, starts_at: { shortText: { text: '09:30' }, timestamp: { value: start } },
+    ends_at: { timestamp: { value: end } }, all_day: { boolean: { value: allDay } } } };
+}
+assert.deepStrictEqual(eventMessage({ instances: [ev('Holiday', 100, 200, true), ev('Stand-up <b>', 150, 160, false)] }),
+  { EVENT_NAME: 'Stand-up b', EVENT_START: 150, EVENT_END: 160, EVENT_ALLDAY: 0 });
+assert.deepStrictEqual(eventMessage({ instances: [ev('Holiday', 100, 200, true)] }).EVENT_ALLDAY, 1, 'only an all-day one: that one');
+assert.deepStrictEqual(eventMessage({ instances: [] }), { EVENT_NAME: '', EVENT_START: 0, EVENT_END: 0, EVENT_ALLDAY: 0 });
+assert.strictEqual(eventMessage({ instances: [{ instanceId: '0', properties: { name: { shortText: { text: 'X' } } } }] }).EVENT_START, 0, 'no start: none');
+
 execSync('node scripts/inline-config.mjs');
 delete require.cache[require.resolve('../src/pkjs/page')];
 var page = require('../src/pkjs/page');

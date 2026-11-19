@@ -104,7 +104,11 @@
       "WEEK_START",
       "PRESSURE",
       "JOIN",
-      "FEELS"
+      "FEELS",
+      "EVENT_NAME",
+      "EVENT_START",
+      "EVENT_END",
+      "EVENT_ALLDAY"
     ],
     "resources": {
       "media": [
@@ -119,6 +123,9 @@
       "health",
       "configurable",
       "location"
+    ],
+    "usesPermissions": [
+      "Calendar"
     ]
   },
   "dependencies": {

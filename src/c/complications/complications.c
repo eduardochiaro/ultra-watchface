@@ -37,6 +37,7 @@ static const ComplicationDraw DRAW[COMP_COUNT] = {
   [COMP_RAIN_HOURLY] = comp_rain_hourly_draw,
   [COMP_WEATHER] = comp_weather_draw,
   [COMP_WEATHER_TEMP] = comp_weather_temp_draw,
+  [COMP_EVENT]   = comp_event_draw,
   [COMP_ALARM]   = comp_alarm_draw,
   [COMP_BLUETOOTH] = comp_bluetooth_draw,
   [COMP_QUIET]   = comp_quiet_draw,
@@ -75,7 +76,8 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t) {
     case COMP_TIME:
     case COMP_ZONE:
     case COMP_BEAT:
-    case COMP_SUN: {  // the subdial's thumb is now
+    case COMP_SUN:    // the subdial's thumb is now
+    case COMP_EVENT: {  // its day and the subdial's ring
       return t->tm_hour * 60 + t->tm_min;
     }
     case COMP_ALARM: {  // no event when one is set: polled with the tick; its time doesn't move, so the 12/24h style too
