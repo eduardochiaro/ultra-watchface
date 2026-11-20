@@ -11,6 +11,7 @@
 // src/pkjs/config.js with the same value.
 
 #define API_MAX 8  // custom API complications; API_MAX in src/pkjs/config.js
+#define PLUGIN_MAX 8  // plugin complications; PLUGIN_MAX in src/pkjs/config.js
 
 // Values are persisted and sent by the config page: append only.
 typedef enum {
@@ -63,10 +64,12 @@ typedef enum {
   COMP_SECONDS,   // drawn over the cached face, see center_seconds_draw
   COMP_SECONDS_PLAIN,
   COMP_AMPM,      // subdials only: AM or PM, in either clock style
-  COMP_EVENT,     // the next calendar event, from the phone's calendar plugin
+  COMP_RETIRED_55, // was the next calendar event: a plugin complication does it now
   COMP_ALARM,     // the watch's next alarm; emery, flint and gabbro only, "--" elsewhere
   COMP_BLUETOOTH, // the phone connected or not
   COMP_QUIET,     // quiet time on or off
+  COMP_PLUGIN,    // first of PLUGIN_MAX plugin complications, drawn like the API ones (api.c)
+  COMP_PLUGIN_LAST = COMP_PLUGIN + PLUGIN_MAX - 1,
   COMP_COUNT
 } ComplicationId;
 
@@ -139,7 +142,6 @@ void comp_pressure_draw(GContext *ctx, const Slot *s);
 void comp_rain_hourly_draw(GContext *ctx, const Slot *s);
 void comp_weather_draw(GContext *ctx, const Slot *s);
 void comp_weather_temp_draw(GContext *ctx, const Slot *s);
-void comp_event_draw(GContext *ctx, const Slot *s);
 void comp_alarm_draw(GContext *ctx, const Slot *s);
 void comp_bluetooth_draw(GContext *ctx, const Slot *s);
 void comp_quiet_draw(GContext *ctx, const Slot *s);
@@ -147,17 +149,15 @@ void comp_custom_draw(GContext *ctx, const Slot *s, const char *txt);  // not in
 void comp_zone_draw(GContext *ctx, const Slot *s, int offset, const char *name);  // nor this: minutes from UTC, and its name
 void comp_date_draw(GContext *ctx, const Slot *s, int format);  // nor this: a DateFormat
 void comp_countdown_draw(GContext *ctx, const Slot *s, int day, const char *name);  // nor this: days since the epoch, and its name
-void comp_api_draw(GContext *ctx, const Slot *s, int i);  // i: 0..API_MAX-1
+void comp_api_draw(GContext *ctx, const Slot *s, int i);  // i: from api_index()
 
-// Custom API complications: what the phone last sent for each (src/pkjs/api.js).
+// Custom API and plugin complications: what the phone last sent for each
+// (src/pkjs/api.js, src/pkjs/plugin.js). The plugin ones follow the API ones.
+// Its index for a complication, -1 for one that isn't either.
+int api_index(ComplicationId id);
 void api_init(void);
 // True when the message carried one.
 bool api_handle_message(DictionaryIterator *iter);
-
-// The next calendar event: what the phone last sent (src/pkjs/calendar.js).
-void event_init(void);
-// True when the message carried one.
-bool event_handle_message(DictionaryIterator *iter);
 
 int step_pct(void);  // today's steps toward the goal, in %
 
@@ -243,7 +243,6 @@ void center_pressure_draw(GContext *ctx, GPoint c);
 void center_rain_hourly_draw(GContext *ctx, GPoint c);
 void center_weather_draw(GContext *ctx, GPoint c);
 void center_weather_temp_draw(GContext *ctx, GPoint c);
-void center_event_draw(GContext *ctx, GPoint c);
 void center_alarm_draw(GContext *ctx, GPoint c);
 void center_bluetooth_draw(GContext *ctx, GPoint c);
 void center_quiet_draw(GContext *ctx, GPoint c);
@@ -251,9 +250,10 @@ void center_custom_draw(GContext *ctx, GPoint c, const char *txt);
 void center_zone_draw(GContext *ctx, GPoint c, int offset, const char *name);
 void center_date_draw(GContext *ctx, GPoint c, int format);
 void center_countdown_draw(GContext *ctx, GPoint c, int day, const char *name);
-void center_api_draw(GContext *ctx, GPoint c, int i);
+void center_api_draw(GContext *ctx, GPoint c, int i);  // i: from api_index()
 // `size`, or the largest below it at which `txt` fits `width` px.
 int comp_fit(GContext *ctx, const char *txt, int size, int width);
+int comp_clip(GContext *ctx, char *txt, int size, int min, int width);
 // Text centered on c, `size` at most, shrunk to fit `width`.
 void center_fit_text(GContext *ctx, const char *txt, GPoint c, int size, int width, GColor color);
 

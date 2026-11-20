@@ -54,7 +54,7 @@ needs JS only: `buildMessage()` in `api.js` with the plugin's payload in place o
 
 | Complication | Source | Properties | Draws |
 |---|---|---|---|
-| Next event | `calendar/event` (built-in, `Calendar`) | instance 0 is the next one (ends after now, 7 days, 10 at most): `name`, `starts_at` (shortText "09:30" + timestamp), `ends_at`, `location`, `all_day`, `calendar` | Corner: "09:30 Standup". Subdial: "25m" countdown from the timestamp, name under it. Bar: time to start, or progress through it while it runs. |
+| Next event (via Plugins) | `calendar/event` (built-in, `Calendar`) | instance 0 is the next one (ends after now, 7 days, 10 at most): `name`, `starts_at` (shortText "09:30" + timestamp), `ends_at`, `location`, `all_day`, `calendar` | Corner: "09:30 Standup". Subdial: "25m" countdown from the timestamp, name under it. Bar: time to start, or progress through it while it runs. |
 | Now playing | `music/track` (built-in, Android, `ReadMusic`) | instance `track`: `title`, `artist`, `album`, `playing` (boolean), `artwork` (image) | Title, artist under it; a play/pause icon from `playing`. Actions `set_playing`, `next_track`, `previous_track` (`ControlMusic`) need input a face doesn't have; skip. |
 | Phone battery | `phone/phone_state` (built-in) | `battery_level` (numericValue, 5% steps on iOS), `cell`, `wifi`, `mobile_data` | Same gauge as the watch battery. Wi-Fi/cell as text. |
 | Tomorrow's weather (IDEAS.md) | `weather/location` | `daily_high`, `daily_low`, `daily_condition_code` series, index 1 | Range gauge like temp, the icon. |
@@ -62,9 +62,8 @@ needs JS only: `buildMessage()` in `api.js` with the plugin's payload in place o
 | Stocks, lights, tasks | demo plugins: `finance/stock`, `home/*`, `reminders/list` (Todoist, TickTick) | | Text or gauge. |
 | Any plugin | `Pebble.enumeratePlugins()` lists every installed source, its properties and shapes | | A "Plugin" complication, picked in Settings like an API one: `numericValue` with min/max → gauge, `shortText` → text. |
 
-The last one covers the rest: Settings lists what the phone has (like `plugin-test`), the user picks
-`category/item/property`, and the API complication draws it. Calendar and music deserve their own
-designs; everything else can go through it.
+The last one covers the rest, calendar included: Settings lists what the phone has (like
+`plugin-test`), the user picks `category/item/property`, and the API complication draws it.
 
 `preferences/complications` (the user's preferred readings, ordered) could fill an "Auto" slot, as
 `complication-face` does.
@@ -79,20 +78,25 @@ What Ultra fetches itself could be offered to other faces:
 - **Custom API**: `api.js` as a plugin whose settings take URL + template and serve each as an
   instance. Its `Internet` permission must list domains, so arbitrary user URLs are an open question.
 
-## First step: Next event (built)
+## Plugin complications (built)
 
-- `usesPermissions: ["Calendar"]` in `package.json`; the pbw comes out with `manifestVersion: 2`.
-- `src/pkjs/calendar.js` subscribes to `calendar/event` while a place shows it, and sends the first
-  timed event (an all-day one only when there is no other) as `EVENT_NAME`, `EVENT_START`,
-  `EVENT_END`, `EVENT_ALLDAY`. A complication of its own, `COMP_EVENT` (55), not an API slot: the
-  watch counts down from the timestamp itself, so it needs no message a minute.
-- `src/c/complications/event.c`: corner "9:30" with the name beside it (gabbro: one line), "TUE
-  9:30" for another day; subdial with the name in orange, the time, and a ring filling over the
-  hour before it, then emptying while it runs. Gone once it ends, until the phone sends the next.
-- Settings: Time and date → Next event, with a sample in the preview.
+- `usesPermissions` in `package.json` lists what the phone JS uses (Internet domains, Location,
+  Health, Calendar); the pbw comes out with `manifestVersion: 2`. `GlobalInternet` is legacy-only:
+  a custom API complication's domain is asked about the first time it is fetched.
+- Settings → Plugins: up to 8, each a reading from `Pebble.enumeratePlugins()` (plugin, then
+  `category / item`, then property), which instance ("Which one", 1 = the first), Text / Bar /
+  Gauge, a title, and Header (5 characters) and Text, fixed or with `{{property}}` patterns filled
+  from that instance: `{{starts_at}}` over `{{name}}` is the next calendar event. Min and max
+  override the reading's own range. Complications 59-66 (`COMP_PLUGIN`).
+- `src/pkjs/plugin.js` subscribes to each shown one and sends the same message as an API
+  complication, `API_INDEX` past the API ones; `complications/api.c` keeps and draws both.
+  Readings as text: shortText, else number + unit, ON/OFF, a timestamp as "9:30" today or
+  "TUE 9:30" (time alone in a header), else longText. Bitmaps and series are left out.
+- The Next event complication (55) is retired: it was this, for `calendar/event`, with a ring and
+  its own all-day and ended-event rules. Saved faces showing it go to None.
 
-Still to try: on a phone with plugins on (Android, Pebble app 1.16+), the permission prompt, and
-what an iOS phone or plugins off does (nothing sent, "--").
+Still to try: the beta Pebble app on a phone (the emulator's built-in plugins work), permission
+prompts, an iOS phone.
 
 Then weather: plugin first, Open-Meteo for the rest.
 

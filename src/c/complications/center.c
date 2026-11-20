@@ -40,7 +40,6 @@ static const Subdial SUBDIAL[COMP_COUNT] = {
   [COMP_HOURS] = center_hours_draw, [COMP_HOURS_PLAIN] = center_hours_plain_draw,
   [COMP_MINUTES] = center_minutes_draw, [COMP_MINUTES_PLAIN] = center_minutes_plain_draw,
   [COMP_AMPM] = center_ampm_draw,
-  [COMP_EVENT] = center_event_draw,
   [COMP_ALARM] = center_alarm_draw,
   [COMP_BLUETOOTH] = center_bluetooth_draw, [COMP_QUIET] = center_quiet_draw,
 };
@@ -89,8 +88,8 @@ void center_draw(GContext *ctx, GPoint c) {
       center_countdown_draw(ctx, at, g_settings.zone[SLOT_POS_COUNT + i], g_settings.center_text[i]);
     } else if (id == COMP_CALENDAR_PLAIN) {
       center_date_draw(ctx, at, DATE_WEEKDAY);
-    } else if (id >= COMP_API && id <= COMP_API_LAST) {
-      center_api_draw(ctx, at, id - COMP_API);
+    } else if (api_index(id) >= 0) {
+      center_api_draw(ctx, at, api_index(id));
     } else if (id < COMP_COUNT && SUBDIAL[id]) {
       SUBDIAL[id](ctx, at);
     }

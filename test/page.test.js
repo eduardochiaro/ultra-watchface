@@ -41,17 +41,44 @@ var long = buildMessage({ type: 0, header: '{{unit}}!', text: 'Living room {{res
 assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 pp'], 'header pattern, 4 characters; text 20');
 assert.strictEqual(buildMessage({ type: 0, header: '{{unit}}', text: '' }, 0, null).API_NAME, '--', 'header pattern, no response');
 
-// Next event: the first timed one, not the all-day one before it; nothing coming, start 0
-var eventMessage = require('../src/pkjs/calendar').buildMessage;
-function ev(name, start, end, allDay) {
-  return { instanceId: name, properties: { name: { shortText: { text: name }, longText: { text: name } }, starts_at: { shortText: { text: '09:30' }, timestamp: { value: start } },
-    ends_at: { timestamp: { value: end } }, all_day: { boolean: { value: allDay } } } };
-}
-assert.deepStrictEqual(eventMessage({ instances: [ev('Holiday', 100, 200, true), ev('Stand-up <b>', 150, 160, false)] }),
-  { EVENT_NAME: 'Stand-up b', EVENT_START: 150, EVENT_END: 160, EVENT_ALLDAY: 0 });
-assert.deepStrictEqual(eventMessage({ instances: [ev('Holiday', 100, 200, true)] }).EVENT_ALLDAY, 1, 'only an all-day one: that one');
-assert.deepStrictEqual(eventMessage({ instances: [] }), { EVENT_NAME: '', EVENT_START: 0, EVENT_END: 0, EVENT_ALLDAY: 0 });
-assert.strictEqual(eventMessage({ instances: [{ instanceId: '0', properties: { name: { shortText: { text: 'X' } } } }] }).EVENT_START, 0, 'no start: none');
+assert.deepStrictEqual([config.withDefaults({ SLOT_TL: 55, CENTER_B: 55 }).SLOT_TL, config.withDefaults({ CENTER_B: 55 }).CENTER_B], [0, 0], 'the retired Next event: none');
+
+// Plugin complications: kept, clamped; the phone's own; a reading's shapes as API messages past the API ones
+var plugins = config.withDefaults({ PLUGINS: [{ uuid: 'u', category: 'weather', item: 'location', property: 'temperature', index: -3, type: '1', min: 'x', max: ' 40 ' }] }).PLUGINS;
+assert.deepStrictEqual([plugins[0].index, plugins[0].type, plugins[0].min, plugins[0].max], [0, 1, '', '40']);
+assert.strictEqual(config.toMessage(config.withDefaults({ PLUGINS: plugins })).PLUGINS, undefined);
+var pluginMessage = require('../src/pkjs/plugin').buildMessage;
+function reading(r) { return { instances: [{ instanceId: 'a', properties: {} }, { instanceId: 'b', properties: { level: r } }] }; }
+var pm = pluginMessage({ property: 'level', index: 1, type: 2, header: 'Phone', min: '', max: '' }, 0,
+  reading({ shortText: { text: '64%' }, numericValue: { value: 64, unit: '%', min: 0, max: 200 } }));
+assert.deepStrictEqual(pm, { API_INDEX: config.API_MAX, API_TYPE: 2, API_NAME: 'Phone', API_TEXT: '64%', API_PCT: 32, API_MIN: '0', API_MAX: '200' }, 'gauge: shortText, the plugin\'s range');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 1, header: '', min: '0', max: '100' }, 2, reading({ numericValue: { value: 21.456, unit: '°C' } })).API_PCT, 21, 'range set here');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 2, reading({ numericValue: { value: 21.456, unit: '°C' } })).API_TEXT, '21.46°C', 'number and unit');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 0, reading({ boolean: { value: false } }), i18n_FACE().de).API_TEXT, 'AUS', 'boolean, in the face\'s words');
+assert.strictEqual(pluginMessage({ property: 'level', index: 0, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 0, reading({ boolean: { value: true } })).API_TEXT, '--', 'another instance: not there');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '', min: '', max: '' }, 0, reading({ boolean: { value: true } })).API_TEXT, '--', 'Text type, Text empty: nothing, not the reading');
+function i18n_FACE() { return require('../src/pkjs/i18n').FACE; }
+// Patterns: the event's time over its name, from one instance's readings
+var at = new Date(); at.setHours(9, 5, 0, 0);
+var later = new Date(at.getTime() + 2 * 86400000);
+function event(when) { return { instances: [{ instanceId: 'e', properties: { name: { shortText: { text: 'Stand-up' } }, starts_at: { timestamp: { value: when.getTime() / 1000 } } } }] }; }
+var tpl = { property: 'name', index: 0, type: 0, header: '{{starts_at}}', text: '{{starts_at}} {{ name }} {{nope}}', min: '', max: '' };
+pm = pluginMessage(tpl, 0, event(at));
+assert.deepStrictEqual([pm.API_NAME, pm.API_TEXT], ['9:05', '9:05 Stand-up --'], 'patterns: today, the time alone; a reading it lacks, --');
+pm = pluginMessage(tpl, 0, event(later), i18n_FACE().en);
+assert.deepStrictEqual([pm.API_NAME, pm.API_TEXT.slice(0, 8)], ['9:05', i18n_FACE().en.days[later.getDay()] + ' 9:05'], 'another day: its weekday, not in the header');
+assert.strictEqual(pluginMessage(tpl, 0, null).API_NAME, '--', 'header pattern, no reading yet');
+assert.strictEqual(pluginMessage({ property: 'name', index: 0, type: 0, header: 'NEXT EVT', text: '', min: '', max: '' }, 0, null).API_NAME, 'NEXT ', 'fixed header: 5 characters');
+// The settings page's peek: the source's first update, its subscription ended, even
+// when it answers before subscribeToSource returns
+var peek = require('../src/pkjs/plugin').peek, ended = 0, got = [];
+global.Pebble = { subscribeToSource: function (req) { req.onData({ instances: [req.limit] }); return { unsubscribe: function () { ended++; } }; } };
+peek({ category: 'calendar', item: 'event' }, function (envelope) { got.push(envelope); });
+assert.deepStrictEqual([got, ended], [[{ instances: [10] }], 1], 'peek: answered at once, unsubscribed once');
+global.Pebble = {};
+peek({}, function (envelope) { got.push(envelope); });
+assert.strictEqual(got[1], null, 'peek: no plugins, null');
+
 
 execSync('node scripts/inline-config.mjs');
 delete require.cache[require.resolve('../src/pkjs/page')];
@@ -283,23 +310,45 @@ assert.ok(svg.indexOf('>KW 12.3</text>') > 0 && svg.indexOf('>12.3</text>') > 0,
 assert.strictEqual(svg.split('>50</text>').length - 1, 2, 'gauge: max label, corner and subdial');
 assert.strictEqual(svg.split('>rain</text>').length - 1, 2, 'bar: its name for an icon, not the icon of that name');
 assert.strictEqual(svg.split('>42</text>').length - 1, 2, 'bar: sample value');
-assert.strictEqual(svg.split('>ppm</text>').length - 1, 2, 'header pattern: as last sent');
+assert.ok(svg.split('>ppm</text>').length - 1 === 2 && svg.indexOf('>Living ro...</text>') > 0, 'header pattern: as last sent; text: curved beside it, cut short');
 var sizes = svg.split('font-size="').map(parseFloat);  // [i + 1]: of the text after split i
-assert.ok(sizes[svg.split('>Living room 1234 ppm</text>')[0].split('font-size="').length - 1] < sizes[svg.split('>KW 12.3</text>')[0].split('font-size="').length - 1], 'a long corner text shrinks');
+var cut = sizes[svg.split('>Living ro...</text>')[0].split('font-size="').length - 1] * 0.7;  // font-size: cap / 0.7
+assert.ok(cut >= 8 && cut < 10, 'a long corner text: shrinks to a label size (8 on emery), then cut');
 assert.ok(els.corners.innerHTML.indexOf('<option value="15" selected>KW</option>') > 0 && els.corners.innerHTML.indexOf('>Rain &lt;b></option>') > 0 && els.centers.innerHTML.indexOf('<option value="17" selected>Custom 3</option></optgroup>') > 0, 'API options, in their group');
 assert.ok(els.apis.innerHTML.indexOf('<details class="card api" data-card="0"><summary data-edit="Edit">KW \u00B7 Gauge</summary>') === 0, 'saved cards start collapsed');
 assert.ok(els.apis.innerHTML.indexOf('value="https://x.test/&quot;a&quot;"') > 0 && els.apis.innerHTML.split('data-api-remove').length - 1 === 3, 'API cards');
-// A card's Save sends everything, like the page's
-var cardSave = el(); cardSave.dataset.apiSave = '0';
-cardSave.closest = function () { return { querySelectorAll: function () { return []; } }; };
+// A card's Done folds it and stays on the page; the header's Save sends it
+var cardSave = el(), card = { open: true, querySelectorAll: function () { return []; } }, before = ctx.location.href;
+cardSave.dataset.apiSave = '0';
+cardSave.closest = function () { return card; };
 clicks[0]({ target: { closest: function () { return cardSave; } } });
-assert.strictEqual(JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1])).APIS.length, 3, 'card Save closes with the settings');
+assert.ok(!card.open && ctx.location.href === before, 'card Done: folded, settings still open');
 // Removing the second: its places empty, the third takes its number
 var remove = el(); remove.dataset.apiRemove = '1';
 clicks[0]({ target: { closest: function () { return remove; } } });
 clicks[0]({ target: { closest: function () { return save; } } });
 sent = JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1]));
 assert.deepStrictEqual([sent.SLOT_TL, sent.SLOT_TR, sent.SLOT_BL, sent.CENTER_L, sent.APIS.length], [15, 0, 16, 0, 2]);
+
+// Plugin complications: listed in their group, drawn like API ones; cards from the installed plugins
+ctx = load({ settings: { SLOT_TL: 59, CENTER_T: 60, PLUGINS: [
+  { uuid: 'w', name: 'Weather', category: 'weather', item: 'location', property: 'temperature', type: 0, header: 'TEMP' },
+  { uuid: 'gone', name: 'Old', category: 'x', item: 'y', property: 'z', type: 1 },
+  { uuid: 'w', name: 'Weather', category: 'weather', item: 'location', property: 'temperature', type: 2 }] },
+  plugin: [{ API_TEXT: '21°C' }], plugins: [{ uuid: 'w', name: 'Weather', sources: [{ category: 'weather', item: 'location', properties: { temperature: ['shortText'], wind_speed: ['numericValue'] } }] }],
+  platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('>21°C</text>') > 0 && svg.indexOf('>TEMP</text>') > 0, 'plugin corner: last value, the header beside it');
+assert.ok(svg.indexOf('>42</text>') > 0, 'plugin subdial: sample value');
+assert.ok(els.corners.innerHTML.indexOf('<optgroup label="Plugins"><option value="59" selected>weather / location</option>') > 0 && els.corners.innerHTML.indexOf('<option value="61">wind speed</option>') > 0, 'plugin options: Text named by its source, a gauge by its reading');
+var cards = els.plugins.innerHTML.split('<details');
+assert.ok(cards[1].indexOf('<option value="w|weather|location" selected>weather / location</option>') > 0 && cards[1].indexOf('data-pfield="text"') > 0 && cards[1].indexOf('data-pfield="property"') < 0 && cards[1].indexOf('data-pfield="min"') < 0, 'Text card: its Text, no Reading or range');
+assert.ok(cards[3].indexOf('data-pfield="text"') < 0 && cards[3].indexOf('<option value="wind_speed" selected>wind speed</option>') > 0 && cards[3].indexOf('>temperature</option>') < 0 && cards[3].indexOf('data-pfield="min"') > 0, 'gauge card: a number Reading (one without moves to one with), and its range');
+assert.ok(els.plugins.innerHTML.indexOf('>Old (not installed)</option>') > 0, 'a plugin gone: kept, marked');
+assert.ok(els.plugins.innerHTML.indexOf('<summary data-edit="Edit">weather / location · Text</summary>') > 0, 'a card is named by its source');
+assert.strictEqual(els.plugins.innerHTML.indexOf('data-pfield="index"'), -1, 'one item per source: no Which one');
+assert.ok(els.plugins.innerHTML.indexOf('<button type="button" class="tag" draggable="true" data-pattern="{{wind_speed}}">wind speed</button>') > 0, 'a tag per reading, carrying its pattern');
+assert.strictEqual(els['no-plugins'].hidden, true, 'plugins installed: no note');
 
 var condition = require('../src/pkjs/weather').condition;
 assert.deepStrictEqual([[0, true], [0, false], [2, false], [3, true], [48, true], [61, true], [81, true], [73, true], [86, true], [95, true], [7, true]]

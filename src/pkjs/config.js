@@ -28,7 +28,6 @@ var COMPLICATIONS = [
   { group: 'Time and date', label: 'Week', value: 37 },
   { group: 'Time and date', label: 'Progress', value: 38 },
   { group: 'Time and date', label: 'Days until / since', value: 41 },
-  { group: 'Time and date', label: 'Next event', value: 55 },  // the phone's calendar plugin, src/pkjs/calendar.js
   { group: 'Time and date', label: 'Next alarm', value: 56 },  // the watch's own; hidden where it has none, ALARM_PLATFORMS
   { group: 'Sun and moon', label: 'Sunrise / sunset', value: 23 },
   { group: 'Sun and moon', label: 'Moon phase', value: 35 },
@@ -70,7 +69,6 @@ var CENTER_COMPLICATIONS = [
   { group: 'Time and date', label: 'Week', value: 37 },
   { group: 'Time and date', label: 'Progress', value: 38 },
   { group: 'Time and date', label: 'Days until / since', value: 41 },
-  { group: 'Time and date', label: 'Next event', value: 55 },  // the phone's calendar plugin, src/pkjs/calendar.js
   { group: 'Time and date', label: 'Next alarm', value: 56 },  // the watch's own; hidden where it has none, ALARM_PLATFORMS
   { group: 'Sun and moon', label: 'Sunrise / sunset', value: 23 },
   { group: 'Sun and moon', label: 'Moon phase', value: 35 },
@@ -145,6 +143,7 @@ function zone(id) {
 var DATE_ID = 6;  // COMP_CALENDAR
 var DATE_FORMATS = ['Calendar', 'Weekday and day', 'Month and day', 'Full date', 'Numeric', 'Week number', 'Day of year', 'Year'];
 var PLAIN_ID = 26;  // COMP_CALENDAR_PLAIN, retired: a subdial's Date as weekday and day
+var EVENT_ID = 55;  // COMP_RETIRED_55, the Next event: a plugin complication (calendar/event) does it now
 
 // The settings preview's, here to be tested: calendar.c's year_days(), tm_yday, iso_week() and week_number().
 function yearDays(y) { return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) ? 366 : 365; }
@@ -183,6 +182,11 @@ function countDay(iso) {
 // API_ID + i in any place. Same numbers as COMP_API and API_MAX in complications.h.
 var API_ID = 15, API_MAX = 8;
 var API_TYPES = ['Text', 'Bar', 'Gauge'];  // index = type, see API_TEXT.. in complications/api.c
+
+// Plugin complications (src/pkjs/plugin.js): settings.PLUGINS[i] is complication
+// PLUGIN_ID + i. Same numbers as COMP_PLUGIN and PLUGIN_MAX in complications.h.
+// They draw like the API ones, with API_TYPES.
+var PLUGIN_ID = 59, PLUGIN_MAX = 8;
 
 var CORNERS = [
   { key: 'SLOT_TL', label: 'Top left' },
@@ -265,7 +269,9 @@ var DEFAULTS = { SLOT_TL: 1, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, C
   // { name, label, lat, lon } picked in Settings, or null for the phone's own position. Both stay on the phone.
   WEATHER_FREQ: 30, WEATHER_PLACE: null,
   // Custom API complications. Stays on the phone: the watch gets what to draw (api.js).
-  APIS: [] };
+  APIS: [],
+  // Plugin complications, the same way (plugin.js).
+  PLUGINS: [] };
 var WEATHER_FREQS = [15, 30, 60, 120, 180];
 
 // name is the city, what the Location complication shows; label tells it from its namesakes.
@@ -280,7 +286,7 @@ function cleanPlace(p) {
 // Only characters the watch font has, `n` bytes at most: the watch keeps
 // UTF-8, an accented letter takes 2. One the font lacks loses its accent: "ś" is "s".
 // Those with no accent to lose are in BASE: "ł" is "l", not dropped.
-var FONT = /[ %,\-./0-9:A-Za-zÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜßàáâãäåæçèéêëìíîïñòóôõöøùúûüŒœ]/;
+var FONT = /[ %°,\-./0-9:A-Za-zÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜßàáâãäåæçèéêëìíîïñòóôõöøùúûüŒœ]/;
 var BASE = { 'Đ': 'D', 'đ': 'd', 'Ð': 'D', 'ð': 'd', 'Ħ': 'H', 'ħ': 'h', 'ı': 'i', 'Ł': 'L', 'ł': 'l' };
 function clean(s, n) {
   var out = '', bytes = 0;
@@ -295,6 +301,45 @@ function clean(s, n) {
     return bytes < n;
   });
   return out;
+}
+
+// A plugin reading as text, its shortest shape first. A timestamp is "9:30" today,
+// "TUE 9:30" another day; `brief` (a header): the time alone. words: i18n.FACE[lang].
+// ponytail: always 24h; read preferences/units' clock if 12h matters.
+function pluginText(r, words, brief) {
+  if (r.shortText) {
+    return r.shortText.text;
+  }
+  if (r.numericValue) {
+    return String(Math.round(r.numericValue.value * 100) / 100) + (r.numericValue.unit || '');
+  }
+  if (r.boolean) {
+    return r.boolean.value ? words.on : words.off;
+  }
+  if (r.timestamp) {
+    var d = new Date(r.timestamp.value * 1000), hm = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+    return brief || d.toDateString() === new Date().toDateString() ? hm : words.days[d.getDay()] + ' ' + hm;
+  }
+  return r.longText ? r.longText.text : '';
+}
+
+// '{{starts_at}} {{name}}' -> '9:30 STANDUP', from an item's readings; '--' for one it lacks.
+var PLUGIN_PATTERN = /\{\{\s*(\w+)\s*\}\}/g;
+function pluginFill(template, props, words, brief) {
+  return String(template).replace(PLUGIN_PATTERN, function (m, name) {
+    return props[name] ? pluginText(props[name], words, brief) : '--';
+  });
+}
+
+// What a plugin complication shows from one item's readings: name[6] and
+// text[21] on the watch (complications/api.c). Text type: its Text, empty for
+// nothing; bar and gauge: their reading.
+function pluginShows(p, props, words) {
+  var r = props[p.property];
+  return {
+    name: clean(pluginFill(p.header || '', props, words, true), 5),
+    text: clean(p.type === 0 ? pluginFill(p.text || '', props, words) : r ? pluginText(r, words) : '', 20) || '--'
+  };
 }
 
 // Corners fit 12, subdials 4 (TEXT_T etc.).
@@ -321,9 +366,41 @@ function cleanApis(list) {
   });
 }
 
+// A reading from an installed plugin: uuid and name are the plugin's, category,
+// item and property the reading, index which of its instances (0: the first).
+// header (5 characters) and text are what the face shows, fixed or with
+// {{reading}} patterns; text '' is the reading. min and max, a number or '' for
+// the plugin's own range.
+function cleanPlugins(list) {
+  function num(v) {
+    v = String(v == null ? '' : v).trim();
+    return isNaN(Number(v)) ? '' : v;
+  }
+  return (Array.isArray(list) ? list : []).slice(0, PLUGIN_MAX).map(function (p) {
+    p = p || {};
+    return {
+      uuid: String(p.uuid || ''),
+      name: String(p.name || ''),
+      category: String(p.category || ''),
+      item: String(p.item || ''),
+      property: String(p.property || ''),
+      index: Math.min(199, Math.max(0, Math.round(Number(p.index)) || 0)),
+      type: Math.min(API_TYPES.length - 1, Math.max(0, Math.round(Number(p.type)) || 0)),
+      title: String(p.title || '').trim(),
+      header: String(p.header || '').trim(),
+      text: String(p.text || '').trim(),
+      min: num(p.min),
+      max: num(p.max)
+    };
+  });
+}
+
 function value(k, v) {
   if (k === 'APIS') {
     return cleanApis(v);
+  }
+  if (k === 'PLUGINS') {
+    return cleanPlugins(v);
   }
   if (k === 'WEATHER_PLACE') {
     return cleanPlace(v);
@@ -360,6 +437,11 @@ function withDefaults(saved) {
       s['DATE_' + p.key.split('_')[1]] = 1;
     }
   });
+  CORNERS.concat(CENTERS).forEach(function (p) {
+    if (s[p.key] === EVENT_ID) {
+      s[p.key] = 0;
+    }
+  });
   return s;
 }
 
@@ -374,7 +456,7 @@ function savedSettings() {
 function toMessage(settings) {
   var msg = {};
   for (var k in DEFAULTS) {
-    if (k !== 'APIS' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
+    if (k !== 'APIS' && k !== 'PLUGINS' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
       msg[k] = value(k, settings[k]);
     }
   }
@@ -396,7 +478,7 @@ if (typeof module === 'object') {
     SETTINGS_KEY: SETTINGS_KEY, COMPLICATIONS: COMPLICATIONS, CENTER_COMPLICATIONS: CENTER_COMPLICATIONS, ALARM_PLATFORMS: ALARM_PLATFORMS,
     CORNERS: CORNERS, CENTERS: CENTERS, SCHEMES: SCHEMES, SCHEME_ACCENT: SCHEME_ACCENT, HANDS: HANDS, RINGS: RINGS, VARIANTS: VARIANTS, family: family, ZONES: ZONES, zone: zone, DATE_ID: DATE_ID, DATE_FORMATS: DATE_FORMATS, yearDays: yearDays, yearDay: yearDay, isoWeek: isoWeek,
     weekNumber: weekNumber, WEEK_STARTS: WEEK_STARTS, JOINS: JOINS, runs: runs, COUNT_ID: COUNT_ID, countDay: countDay,
-    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, WEATHER_FREQS: WEATHER_FREQS,
-    DEFAULTS: DEFAULTS, clean: clean, cleanText: cleanText, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
+    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, WEATHER_FREQS: WEATHER_FREQS,
+    DEFAULTS: DEFAULTS, clean: clean, cleanText: cleanText, pluginText: pluginText, pluginFill: pluginFill, pluginShows: pluginShows, PLUGIN_PATTERN: PLUGIN_PATTERN, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
   };
 }

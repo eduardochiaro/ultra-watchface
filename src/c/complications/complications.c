@@ -37,15 +37,15 @@ static const ComplicationDraw DRAW[COMP_COUNT] = {
   [COMP_RAIN_HOURLY] = comp_rain_hourly_draw,
   [COMP_WEATHER] = comp_weather_draw,
   [COMP_WEATHER_TEMP] = comp_weather_temp_draw,
-  [COMP_EVENT]   = comp_event_draw,
   [COMP_ALARM]   = comp_alarm_draw,
   [COMP_BLUETOOTH] = comp_bluetooth_draw,
   [COMP_QUIET]   = comp_quiet_draw,
 };
 
 void complication_draw(ComplicationId id, GContext *ctx, const Slot *s) {
-  if (id >= COMP_API && id <= COMP_API_LAST) {
-    comp_api_draw(ctx, s, id - COMP_API);
+  int api = api_index(id);
+  if (api >= 0) {
+    comp_api_draw(ctx, s, api);
   } else if (id < COMP_COUNT && DRAW[id]) {
     DRAW[id](ctx, s);
   }
@@ -76,8 +76,7 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t) {
     case COMP_TIME:
     case COMP_ZONE:
     case COMP_BEAT:
-    case COMP_SUN:    // the subdial's thumb is now
-    case COMP_EVENT: {  // its day and the subdial's ring
+    case COMP_SUN: {  // the subdial's thumb is now
       return t->tm_hour * 60 + t->tm_min;
     }
     case COMP_ALARM: {  // no event when one is set: polled with the tick; its time doesn't move, so the 12/24h style too
@@ -167,6 +166,20 @@ static int icon_gap(const char *icon) {
 int comp_fit(GContext *ctx, const char *txt, int size, int width) {
   int w = text_width(ctx, txt, size);  // grows with size
   return w > width ? size * width / w : size;
+}
+
+// comp_fit(), no smaller than `min`: past it the end gives way to "...", in
+// place (3 characters or more go for the 3 dots). Whole characters, no space before.
+int comp_clip(GContext *ctx, char *txt, int size, int min, int width) {
+  int fit = comp_fit(ctx, txt, size, width);
+  for (int n = (int)strlen(txt) - 3; fit < min && n > 0; n--) {
+    while (n > 0 && ((txt[n] & 0xC0) == 0x80 || txt[n - 1] == ' ')) {
+      n--;
+    }
+    strcpy(txt + n, "...");
+    fit = comp_fit(ctx, txt, size, width);
+  }
+  return fit < min ? min : fit;
 }
 
 // comp_end_label at any size and color.

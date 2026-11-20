@@ -95,4 +95,4 @@ function start(slow) {
   });
 }
 
-module.exports = { start: start, buildMessage: buildMessage, API_KEY: API_KEY };
+module.exports = { start: start, buildMessage: buildMessage, short: short, API_KEY: API_KEY };

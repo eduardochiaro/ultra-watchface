@@ -1,7 +1,7 @@
 {
   "name": "ultra-watchface",
   "author": "Eduardo Chiaro",
-  "version": "2.4.0",
+  "version": "3.0.0",
   "keywords": [
     "watchface",
     "complications",
@@ -104,11 +104,7 @@
       "WEEK_START",
       "PRESSURE",
       "JOIN",
-      "FEELS",
-      "EVENT_NAME",
-      "EVENT_START",
-      "EVENT_END",
-      "EVENT_ALLDAY"
+      "FEELS"
     ],
     "resources": {
       "media": [
@@ -125,7 +121,32 @@
       "location"
     ],
     "usesPermissions": [
-      "Calendar"
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.open-meteo.com",
+            "air-quality-api.open-meteo.com",
+            "geocoding-api.open-meteo.com",
+            "api.bigdatacloud.net",
+            "fonts.googleapis.com",
+            "fonts.gstatic.com"
+          ]
+        },
+        "reason": "Weather, air quality, the city search and the place name"
+      },
+      {
+        "name": "Location",
+        "reason": "Weather and the place name where you are"
+      },
+      {
+        "name": "Health",
+        "reason": "Steps, distance, heart rate, calories, sleep and active minutes"
+      },
+      {
+        "name": "Calendar",
+        "reason": "Plugin complications showing your calendar events"
+      }
     ]
   },
   "dependencies": {

@@ -2,7 +2,7 @@ var PAGE = require('./page');  // config.html + config.js, built in by npm run b
 var config = require('./config');
 var getWeather = require('./weather');
 var api = require('./api');
-var calendar = require('./calendar');
+var plugin = require('./plugin');
 var send = require('./send');
 
 var weatherTimer;
@@ -30,23 +30,35 @@ Pebble.addEventListener('appmessage', function(e) {
 Pebble.addEventListener('ready', function() {
   getWeather();
   api.start();
-  calendar.start();
+  plugin.start();
   scheduleWeather();
 });
 
-// The page is handed over whole, with the saved settings, the last weather and
-// API values, and the watch model and language written into it.
+// The page is handed over whole, with the saved settings, the last weather,
+// API and plugin values, the installed plugins, and the watch model and language
+// written into it.
 Pebble.addEventListener('showConfiguration', function() {
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   var weather = null, apis = null;
   try { weather = JSON.parse(localStorage.getItem(getWeather.WEATHER_KEY)); } catch (e) {}
+  var plugins = null;
   try { apis = JSON.parse(localStorage.getItem(api.API_KEY)); } catch (e) {}
-  var state = { settings: config.savedSettings(), weather: weather, api: apis, platform: watch && watch.platform, language: watch && watch.language };
+  try { plugins = JSON.parse(localStorage.getItem(plugin.PLUGIN_KEY)); } catch (e) {}
+  var state = { settings: config.savedSettings(), weather: weather, api: apis, plugin: plugins, plugins: plugin.catalogue(), platform: watch && watch.platform, language: watch && watch.language };
   var json = JSON.stringify(state).replace(/</g, '\\u003c');
   var page = PAGE.replace('var STATE = null; //$$STATE$$', function() {
     return 'var STATE = ' + json + ';';
   });
   Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
+});
+
+// The settings page, while open, asks for a plugin source's items (Pebble app 2.0):
+// { peek: { uuid, category, item } } -> { envelope } (null: none to be had).
+Pebble.addEventListener('configmessage', function(e) {
+  var data = e.data;
+  try { data = typeof data === 'string' ? JSON.parse(data) : data; } catch (err) { data = null; }
+  if (!data || !data.peek) { return e.respond(null); }
+  plugin.peek(data.peek, function(envelope) { e.respond({ envelope: envelope }); });
 });
 
 // Settings first, then weather and the API complications: units and the
@@ -64,7 +76,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
   send(config.toMessage(settings), function() {
     getWeather();
     api.start();
-    calendar.start();
+    plugin.start(true);
   }, function(err) {
     console.log('Settings send failed: ' + JSON.stringify(err));
   });

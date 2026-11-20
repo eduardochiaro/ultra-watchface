@@ -1,25 +1,39 @@
 #include "complications.h"
 
 // Custom API complications. The phone fetches each one's URL and fills in its
-// patterns (src/pkjs/api.js); the watch keeps the result and draws it.
+// patterns (src/pkjs/api.js); the watch keeps the result and draws it. Plugin
+// complications come the same way (src/pkjs/plugin.js), after them: index
+// API_MAX + their number.
 
-#define PK_API 40  // + index: a key each, all of them would not fit one
+#define PK_API 60  // + index: a key each, all of them would not fit one
+#define PK_API_OLD 40  // before name[] grew: API_MAX keys, dropped
+#define PK_EVENT_OLD 26  // the retired Next event's, dropped
+#define API_ALL (API_MAX + PLUGIN_MAX)
 
 enum { API_TEXT, API_BAR, API_GAUGE };  // API_TYPES in src/pkjs/config.js
 
 typedef struct {
   uint8_t type;
   int8_t pct;           // bar and gauge: the value between min and max, -1 = unknown
-  char name[5];         // the header
+  char name[6];         // the header: 4 characters for an API one, 5 for a plugin's ("09:30")
   char text[21];        // corners shrink it to fit
   char min[7], max[7];  // gauge end labels
 } Api;
 
-static Api s_api[API_MAX];
+static Api s_api[API_ALL];
 
 void api_init(void) {
-  for (int i = 0; i < API_MAX; i++) {
+  for (int i = 0; i < API_ALL; i++) {
     persist_read_data(PK_API + i, &s_api[i], sizeof(Api));
+  }
+  // ponytail: the old layout's values are gone, the phone sends the API ones again when it connects.
+  for (int i = 0; i < API_MAX; i++) {
+    if (persist_exists(PK_API_OLD + i)) {
+      persist_delete(PK_API_OLD + i);
+    }
+  }
+  if (persist_exists(PK_EVENT_OLD)) {
+    persist_delete(PK_EVENT_OLD);
   }
 }
 
@@ -29,7 +43,7 @@ bool api_handle_message(DictionaryIterator *iter) {
     return false;
   }
   int i = t->value->int32;
-  if (i < 0 || i >= API_MAX) {
+  if (i < 0 || i >= API_ALL) {
     return true;
   }
   Api *a = &s_api[i];
@@ -54,25 +68,41 @@ bool api_handle_message(DictionaryIterator *iter) {
   return true;
 }
 
+int api_index(ComplicationId id) {
+  if (id >= COMP_API && id <= COMP_API_LAST) {
+    return id - COMP_API;
+  }
+  if (id >= COMP_PLUGIN && id <= COMP_PLUGIN_LAST) {
+    return API_MAX + id - COMP_PLUGIN;
+  }
+  return -1;
+}
+
 static const uint8_t FILL = GColorChromeYellowARGB8;  // a gauge's arc
 
 static const char *api_text(const Api *a) {
   return a->text[0] ? a->text : "--";  // nothing received yet
 }
 
-// Text: like heart rate. Bar: like rain. Gauge: like temperature. The header
-// goes where their icons do; the gauge has its value there, so "HEAD value".
+// Bar: like rain, the header where its icon goes. Gauge: like temperature,
+// "HEAD value". Text: like the countdown, the value along the arc and the
+// header curved beside it, toward the corner; gabbro has no room there: "HEAD value".
 void comp_api_draw(GContext *ctx, const Slot *s, int i) {
   const Api *a = &s_api[i];
+  char buf[sizeof(a->name) + sizeof(a->text)];
+  snprintf(buf, sizeof(buf), "%s%s%s", a->name, a->name[0] ? " " : "", api_text(a));
   if (a->type == API_GAUGE) {
-    char buf[sizeof(a->name) + sizeof(a->text)];
-    snprintf(buf, sizeof(buf), "%s%s%s", a->name, a->name[0] ? " " : "", api_text(a));
     comp_range_draw(ctx, s, a->pct, a->min, a->max, buf, &FILL, 1);
-  }
-  else if (a->type == API_BAR) {
+  } else if (a->type == API_BAR) {
     comp_fill_gauge(ctx, s, a->pct, GColorChromeYellow, COMP_TRACK, api_text(a), a->name);
   } else {
-    comp_icon_text(ctx, s, a->name, GColorChromeYellow, api_text(a));
+#if !defined(PBL_PLATFORM_GABBRO)
+    snprintf(buf, sizeof(buf), "%s", api_text(a));
+    text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), GColorChromeYellow);
+#endif
+    // A long one (an event's name) cut short rather than too small to read
+    int size = comp_clip(ctx, buf, COMP_TEXT + 2, COMP_TEXT, slot_len(s));
+    text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
   }
 }
 
@@ -89,6 +119,9 @@ void center_api_draw(GContext *ctx, GPoint c, int i) {
   } else {
     // No ring: the name as a caption over the value.
     text_draw(ctx, a->name, GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL, GColorChromeYellow);
-    center_fit_text(ctx, api_text(a), GPoint(c.x, c.y + 2), SUB_TEXT + 2, 2 * SUB_R, GColorWhite);
+    char buf[sizeof(a->text)];
+    snprintf(buf, sizeof(buf), "%s", api_text(a));
+    int size = comp_clip(ctx, buf, SUB_TEXT + 2, SUB_SMALL, 2 * SUB_R);  // down to its caption's size
+    text_draw(ctx, buf, GPoint(c.x, c.y + 2), size, GColorWhite);
   }
 }
