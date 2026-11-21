@@ -99,6 +99,7 @@ Each one reads a JSON API of your choice and shows a value from it.
 | Text | What to show. `{{path}}` is replaced with that value from the response, for example `{{results.data.points[1].value}} kW`. Up to 40 characters once filled in; in a corner a long one shrinks to fit. |
 | Min, Max | Bar, gauge and sections only. A number, or a `{{path}}` to one. The first `{{path}}` in Text is placed between them. |
 | Refresh | Minutes between requests: 10 by default, 1 at least. |
+| Color | The bar, gauge, sections and header: any of the watch's 64 colors, the same in every scheme, or Accent (the default), which follows the color scheme. |
 
 The phone makes the requests, so the watch needs a connection to it. A value that can't be read shows as `--`.
 
@@ -106,7 +107,6 @@ Limits:
 - Up to 8 custom complications.
 - No request headers: the API has to work with a plain `GET`, any key in the URL.
 - Numbers are rounded to 2 decimals. Text keeps only letters (accented ones too), digits, spaces and `% , - . / :`, so no `°`.
-- The bar and gauge use the accent color.
 - A bar's value shrinks to leave half the corner to the bar.
 - A gauge in a subdial hides its min and max when either is longer than 3 characters.
 - When a refresh fails the last value stays; `--` only shows if the first request fails.

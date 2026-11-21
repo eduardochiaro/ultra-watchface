@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.0.0
+
+- **Plugin complications:** show a reading from any plugin installed in the new Pebble app, in a corner or a subdial. Settings → Plugins takes up to 8: pick the plugin, its item and the reading, and which one when there are several ("1" is the first, like the next calendar event). The Header and Text are fixed text or `{{property}}` tags filled from that reading; drag a tag into a field, or tap it. `{{starts_at}}` over `{{name}}` is the next event. Needs the Pebble app with plugins turned on.
+- **Permissions:** Ultra now tells the new Pebble app what it uses: the internet (only the weather, air quality and place-name services), your location, health and calendar, each with the reason. The app asks you once.
+- **Sections:** a fourth type beside Text, Bar and Gauge, for custom and plugin complications: six steps lit up to the value, like the AQI, with the header and the value beside them. Corners and subdials.
+- **Colors:** each custom and plugin complication gets a Color: any of the watch's 64 colors for its bar, gauge, sections or header, or Accent, the default, which follows the color scheme. A picked color stays the same in every scheme.
+- **Min and max from a reading:** a plugin complication's Min and Max take a `{{property}}` too, so a bar or gauge can run between two readings. They now sit right under the Reading, before the tags.
+- **Longer text:** the Text of custom and plugin complications holds up to 40 characters, up from 20, so a whole event title fits.
+- **No header:** a subdial with an empty Header centers its value, instead of leaving the header's space blank.
+- **Joined corners:** a custom or plugin Text complication in joined corners uses the whole joined arc, centered on it.
+- **Settings:** placeholder text in empty fields is dimmer, so it no longer reads like a value.
+
 ## 2.4.0
 
 - **Next alarm:** a new complication, the watch's next alarm: an alarm clock and "7:00 AM" in a corner, laid out like Bluetooth and Quiet Time, the clock lit yellow when an alarm is set and gray when not; in a subdial the time under ALARM, in the watch's 12 or 24h style. "--" with no alarm set. On the Pebble Time 2, Pebble 2 Duo and Round 2 only: the other watches have no alarms a face can read, so the settings page hides it there.
