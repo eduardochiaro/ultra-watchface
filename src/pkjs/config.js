@@ -181,7 +181,7 @@ function countDay(iso) {
 // Custom API complications (src/pkjs/api.js): settings.APIS[i] is complication
 // API_ID + i in any place. Same numbers as COMP_API and API_MAX in complications.h.
 var API_ID = 15, API_MAX = 8;
-var API_TYPES = ['Text', 'Bar', 'Gauge'];  // index = type, see API_TEXT.. in complications/api.c
+var API_TYPES = ['Text', 'Bar', 'Gauge', 'Sections'];  // index = type, see API_TEXT.. in complications/api.c
 
 // Plugin complications (src/pkjs/plugin.js): settings.PLUGINS[i] is complication
 // PLUGIN_ID + i. Same numbers as COMP_PLUGIN and PLUGIN_MAX in complications.h.
@@ -332,19 +332,25 @@ function pluginFill(template, props, words, brief) {
 }
 
 // What a plugin complication shows from one item's readings: name[6] and
-// text[21] on the watch (complications/api.c). Text type: its Text, empty for
+// text[41] on the watch (complications/api.c). Text type: its Text, empty for
 // nothing; bar and gauge: their reading.
 function pluginShows(p, props, words) {
   var r = props[p.property];
   return {
     name: clean(pluginFill(p.header || '', props, words, true), 5),
-    text: clean(p.type === 0 ? pluginFill(p.text || '', props, words) : r ? pluginText(r, words) : '', 20) || '--'
+    text: clean(p.type === 0 ? pluginFill(p.text || '', props, words) : r ? pluginText(r, words) : '', 40) || '--'
   };
 }
 
 // Corners fit 12, subdials 4 (TEXT_T etc.).
 function cleanText(k, s) {
   return clean(s, k.length === 6 ? 4 : 12);
+}
+
+// A complication's color: a GColor8 argb from the palette, 0 for the accent.
+function pickedColor(v) {
+  v = Math.round(Number(v)) || 0;
+  return v >= 0xC0 && v <= 0xFF ? v : 0;
 }
 
 // header, text, min and max may hold {{path.to[0].value}} patterns, filled from
@@ -361,7 +367,8 @@ function cleanApis(list) {
       header: String(a.header == null ? a.name || '' : a.header).trim(),
       text: String(a.text || ''),
       min: String(a.min == null ? 0 : a.min).trim(),
-      max: String(a.max == null ? 100 : a.max).trim()
+      max: String(a.max == null ? 100 : a.max).trim(),
+      color: pickedColor(a.color)
     };
   });
 }
@@ -369,12 +376,12 @@ function cleanApis(list) {
 // A reading from an installed plugin: uuid and name are the plugin's, category,
 // item and property the reading, index which of its instances (0: the first).
 // header (5 characters) and text are what the face shows, fixed or with
-// {{reading}} patterns; text '' is the reading. min and max, a number or '' for
-// the plugin's own range.
+// {{reading}} patterns; text '' is the reading. min and max, a number, a
+// {{reading}} pattern, or '' for the plugin's own range.
 function cleanPlugins(list) {
   function num(v) {
     v = String(v == null ? '' : v).trim();
-    return isNaN(Number(v)) ? '' : v;
+    return isNaN(Number(v)) && !/\{\{/.test(v) ? '' : v;
   }
   return (Array.isArray(list) ? list : []).slice(0, PLUGIN_MAX).map(function (p) {
     p = p || {};
@@ -390,7 +397,8 @@ function cleanPlugins(list) {
       header: String(p.header || '').trim(),
       text: String(p.text || '').trim(),
       min: num(p.min),
-      max: num(p.max)
+      max: num(p.max),
+      color: pickedColor(p.color)
     };
   });
 }

@@ -9,12 +9,12 @@ static const Band BANDS[] = {
 
 // A section per WHO band, laid out like the AQI.
 void comp_uv_draw(GContext *ctx, const Slot *s) {
-  comp_band_draw(ctx, s, g_weather.valid ? g_weather.uv : -1, BANDS, "UV");
+  comp_band_draw(ctx, s, g_weather.valid ? g_weather.uv : -1, BANDS, "UV", NULL);
 }
 
 // UV index: its WHO bands around the ring.
 void center_uv_draw(GContext *ctx, GPoint c) {
-  center_band_draw(ctx, c, g_weather.valid ? g_weather.uv : -1, BANDS, "UV");
+  center_band_draw(ctx, c, g_weather.valid ? g_weather.uv : -1, BANDS, "UV", NULL);
 }
 
 // The same bands as a range gauge.

@@ -95,9 +95,9 @@ Each one reads a JSON API of your choice and shows a value from it.
 | URL | The endpoint. A plain `GET` that answers with JSON; an API key has to go in the URL. |
 | Title | Its name in Settings and the slot pickers. |
 | Header | Shown on the face with the value. Fixed text or a `{{path}}`; up to 4 characters once filled in. |
-| Type | **Text** shows the value, like heart rate. **Bar** fills from min to max, like chance of rain. **Gauge** marks the value between min and max, like temperature. |
-| Text | What to show. `{{path}}` is replaced with that value from the response, for example `{{results.data.points[1].value}} kW`. Up to 20 characters once filled in; in a corner a long one shrinks to fit. |
-| Min, Max | Bar and gauge only. A number, or a `{{path}}` to one. The first `{{path}}` in Text is placed between them. |
+| Type | **Text** shows the value, like heart rate. **Bar** fills from min to max, like chance of rain. **Gauge** marks the value between min and max, like temperature. **Sections** lights six steps up to the value, like the AQI. |
+| Text | What to show. `{{path}}` is replaced with that value from the response, for example `{{results.data.points[1].value}} kW`. Up to 40 characters once filled in; in a corner a long one shrinks to fit. |
+| Min, Max | Bar, gauge and sections only. A number, or a `{{path}}` to one. The first `{{path}}` in Text is placed between them. |
 | Refresh | Minutes between requests: 10 by default, 1 at least. |
 
 The phone makes the requests, so the watch needs a connection to it. A value that can't be read shows as `--`.

@@ -73,6 +73,7 @@
       "API_PCT",
       "API_MIN",
       "API_MAX",
+      "API_COLOR",
       "SUNRISE",
       "SUNSET",
       "WIND",

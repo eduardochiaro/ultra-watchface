@@ -23,20 +23,20 @@ static void temp_shades(uint8_t out[STOPS]) {
 }
 
 // Today's range as min and max, the thumb and the label at the current temperature.
-static int temp_range(char min[8], char max[8], char now[8]) {
+static int temp_range(char min[16], char max[16], char now[16]) {
   const Weather *w = &g_weather;
   if (!w->valid) {
     return -1;
   }
   int span = w->temp_max - w->temp_min;
-  snprintf(min, 8, "%d", w->temp_min);
-  snprintf(max, 8, "%d", w->temp_max);
-  snprintf(now, 8, "%d°", w->temp);
+  snprintf(min, 16, "%d", w->temp_min);
+  snprintf(max, 16, "%d", w->temp_max);
+  snprintf(now, 16, "%d°", w->temp);
   return span > 0 ? clamp_i32((w->temp - w->temp_min) * 100 / span, 0, 100) : 50;
 }
 
 void comp_temp_draw(GContext *ctx, const Slot *s) {
-  char min[8] = "", max[8] = "", now[8] = "--";
+  char min[16] = "", max[16] = "", now[16] = "--";
   uint8_t fill[STOPS];
   int pct = temp_range(min, max, now);
   temp_shades(fill);
@@ -44,7 +44,7 @@ void comp_temp_draw(GContext *ctx, const Slot *s) {
 }
 
 void center_temp_draw(GContext *ctx, GPoint c) {
-  char min[8] = "", max[8] = "", now[8] = "--";
+  char min[16] = "", max[16] = "", now[16] = "--";
   uint8_t fill[STOPS];
   int pct = temp_range(min, max, now);
   temp_shades(fill);
@@ -52,24 +52,24 @@ void center_temp_draw(GContext *ctx, GPoint c) {
 }
 
 // "21°", or "--" unknown.
-static void degrees(char buf[8], int t) {
+static void degrees(char buf[16], int t) {
   if (g_weather.valid && t != FEELS_UNKNOWN) {
-    snprintf(buf, 8, "%d°", t);
+    snprintf(buf, 16, "%d°", t);
   } else {
-    snprintf(buf, 8, "--");
+    snprintf(buf, 16, "--");
   }
 }
 
 // The temperature alone, large, along the arc's middle.
 void comp_temp_now_draw(GContext *ctx, const Slot *s) {
-  char now[8];
+  char now[16];
   degrees(now, g_weather.temp);
   text_draw_along(ctx, now, slot_mid(s, 0), s->center, COMP_TEXT + 6, GColorWhite);
 }
 
 // No ring: the temperature across the subdial.
 void center_temp_now_draw(GContext *ctx, GPoint c) {
-  char now[8];
+  char now[16];
   degrees(now, g_weather.temp);
   center_fit_text(ctx, now, c, (SUB_R + 2) * 4 / 5, 2 * SUB_R, GColorWhite);
 }
@@ -77,7 +77,7 @@ void center_temp_now_draw(GContext *ctx, GPoint c) {
 // "24° 21°" centered on the arc: what it feels like, large, then the temperature
 // smaller and dimmer.
 void comp_feels_draw(GContext *ctx, const Slot *s) {
-  char feels[8], now[8];
+  char feels[16], now[16];
   degrees(feels, g_weather.feels);
   degrees(now, g_weather.temp);
   Slot b = *s;
@@ -90,7 +90,7 @@ void comp_feels_draw(GContext *ctx, const Slot *s) {
 
 // No ring: what it feels like across the subdial, the temperature under it, dimmer.
 void center_feels_draw(GContext *ctx, GPoint c) {
-  char feels[8], now[8];
+  char feels[16], now[16];
   degrees(feels, g_weather.feels);
   degrees(now, g_weather.temp);
   center_fit_text(ctx, feels, GPoint(c.x, c.y - 2), SUB_TEXT + 3, 2 * SUB_R, GColorWhite);

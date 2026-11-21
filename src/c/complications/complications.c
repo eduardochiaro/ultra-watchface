@@ -268,10 +268,11 @@ void center_range_draw(GContext *ctx, GPoint c, int pct, const char *min, const 
       text_draw(ctx, max, GPoint(c.x + 7, c.y + SUB_LOW), SUB_SMALL, GColorLightGray);
     }
   }
-  if (name) {
+  bool named = name && name[0];  // an empty one: the value centered, as with none
+  if (named) {
     text_draw(ctx, name, GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
   }
-  center_fit_text(ctx, value, GPoint(c.x, c.y + (name ? 2 : -1)), SUB_TEXT, 2 * SUB_R - SUB_T - 4, GColorWhite);
+  center_fit_text(ctx, value, GPoint(c.x, c.y + (named ? 2 : -1)), SUB_TEXT, 2 * SUB_R - SUB_T - 4, GColorWhite);
 }
 
 #define BANDS_MAX 8
@@ -305,27 +306,32 @@ static int band_colors(int v, const Band *bands, uint8_t argb[BANDS_MAX]) {
 
 // Sections captioned at their left end, the value curved by the middle. Gabbro
 // has no room beside the arc: caption and value both lead, "AQI 42 SECTIONS".
-void comp_band_draw(GContext *ctx, const Slot *slot, int v, const Band *bands, const char *caption) {
+void comp_band_draw(GContext *ctx, const Slot *slot, int v, const Band *bands, const char *caption, const char *text) {
   char value[12] = "--";
   if (v >= 0) {
     snprintf(value, sizeof(value), "%d", v);
   }
+  if (!text) {
+    text = value;
+  }
   Slot s = *slot;
   int left = slot_left_end(&s);
 #if defined(PBL_PLATFORM_GABBRO)
-  char label[16];
-  snprintf(label, sizeof(label), "%s %s", caption, value);
+  char label[48];
+  snprintf(label, sizeof(label), "%s%s%s", caption, caption[0] ? " " : "", text);
 #else
   const char *label = caption;
-  text_draw_along(ctx, value, slot_mid(slot, COMP_THUMB), slot->center, COMP_TEXT + 2, GColorWhite);
+  text_draw_along(ctx, text, slot_mid(slot, COMP_THUMB), slot->center, comp_fit(ctx, text, COMP_TEXT + 2, slot_len(&s)), GColorWhite);
 #endif
-  comp_label(ctx, &s, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
+  if (label[0]) {  // none (an API one with no header): the sections take it all
+    comp_label(ctx, &s, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
+  }
   uint8_t argb[BANDS_MAX];
   int n = band_colors(v, bands, argb);
   comp_sections(ctx, &s, left, argb, n, -1);
 }
 
-void center_band_draw(GContext *ctx, GPoint c, int v, const Band *bands, const char *caption) {
+void center_band_draw(GContext *ctx, GPoint c, int v, const Band *bands, const char *caption, const char *text) {
   char buf[12] = "--";
   if (v >= 0) {
     snprintf(buf, sizeof(buf), "%d", v);
@@ -334,7 +340,7 @@ void center_band_draw(GContext *ctx, GPoint c, int v, const Band *bands, const c
   int n = band_colors(v, bands, argb);
   Slot s = center_ring(c);
   comp_sections(ctx, &s, false, argb, n, -1);
-  text_draw(ctx, buf, GPoint(c.x, c.y - 1), SUB_TEXT, GColorWhite);
+  center_fit_text(ctx, text ? text : buf, GPoint(c.x, c.y - 1), SUB_TEXT, 2 * SUB_R - SUB_T - 4, GColorWhite);
   text_draw(ctx, caption, GPoint(c.x, c.y + SUB_LOW), SUB_SMALL, GColorWhite);
 }
 
@@ -387,7 +393,7 @@ void comp_band_gauge_draw(GContext *ctx, const Slot *slot, int v, const Band *ba
 void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, int top, const char *caption) {
   uint8_t fill[BANDS_MAX];
   int n, pct = band_pct(v, bands, top, fill, &n);
-  char value[8] = "--";
+  char value[16] = "--";
   if (v >= 0) {
     snprintf(value, sizeof(value), "%d", v);
   }

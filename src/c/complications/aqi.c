@@ -10,12 +10,12 @@ static const Band BANDS[] = {
 // A section per band, "AQI" at their end; the value curved outside the middle.
 // Gabbro: "AQI 42 SECTIONS".
 void comp_aqi_draw(GContext *ctx, const Slot *s) {
-  comp_band_draw(ctx, s, g_weather.valid ? g_weather.aqi : -1, BANDS, "AQI");
+  comp_band_draw(ctx, s, g_weather.valid ? g_weather.aqi : -1, BANDS, "AQI", NULL);
 }
 
 // US AQI: its EPA bands around the ring.
 void center_aqi_draw(GContext *ctx, GPoint c) {
-  center_band_draw(ctx, c, g_weather.valid ? g_weather.aqi : -1, BANDS, "AQI");
+  center_band_draw(ctx, c, g_weather.valid ? g_weather.aqi : -1, BANDS, "AQI", NULL);
 }
 
 // The same bands as a range gauge.

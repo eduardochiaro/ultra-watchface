@@ -277,8 +277,9 @@ void center_range_draw(GContext *ctx, GPoint c, int pct, const char *min, const 
 // the band the value `v` is in, with a caption and the value; all unlit and
 // "--" for unknown (v < 0). `to` is a band's upper bound, the last one INT16_MAX.
 typedef struct { int16_t to; uint8_t argb; } Band;
-void comp_band_draw(GContext *ctx, const Slot *s, int v, const Band *bands, const char *caption);
-void center_band_draw(GContext *ctx, GPoint c, int v, const Band *bands, const char *caption);
+// `value` is what it shows, NULL for v itself.
+void comp_band_draw(GContext *ctx, const Slot *s, int v, const Band *bands, const char *caption, const char *value);
+void center_band_draw(GContext *ctx, GPoint c, int v, const Band *bands, const char *caption, const char *value);
 // `n` sections along *s, 2px apart, in GColor8 `argb`, 0 for the track; the
 // first at the 100 end if `flip`. Section `mark` (or -1) is drawn 2px thicker.
 void comp_sections(GContext *ctx, const Slot *s, bool flip, const uint8_t *argb, int n, int mark);

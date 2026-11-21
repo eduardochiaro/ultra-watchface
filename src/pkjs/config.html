@@ -30,6 +30,8 @@
 	/* 16px: iOS zooms the page on focus of anything smaller */
 	button, input, select { font: inherit; color: inherit; }
 	input, select { font-size: 16px; }
+	/* Dimmer than what's typed, so an empty field reads as empty */
+	::placeholder { color: #45484e; opacity: 1; }
 	button { cursor: pointer; }
 	button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 	h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
@@ -126,6 +128,8 @@
 	.place small { margin-top: 6px; }
 	.api input:invalid { box-shadow: inset 0 0 0 2px #c0392b; }
 	.api button, #api-add, #plugin-add { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
+	.api .palette button { min-height: 0; border: 0; border-radius: 0; }
+	.api [data-color] > button[data-argb="0"] { width: 100%; }
 	.tags { display: flex; flex-wrap: wrap; gap: 6px; }
 	.api button.tag { min-height: 32px; padding: 0 10px; border-radius: 16px; font-size: 13px; color: var(--accent); cursor: grab; touch-action: none; }
 	/* The tag under the finger while it's dragged; not hit, so the field below it is */
@@ -256,8 +260,8 @@
 			<li>Up to 8. The phone makes the requests, so the watch needs a connection to it.</li>
 			<li>Plain GET only, no headers: an API key has to go in the URL.</li>
 			<li>Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.</li>
-			<li>Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.</li>
-			<li>Bar and gauge place the first {{value}} in Text between min and max, in the accent color.</li>
+			<li>Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.</li>
+			<li>Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.</li>
 			<li>A bar's value shrinks to leave half the corner to the bar.</li>
 			<li>A gauge in the center hides min and max longer than 3 characters.</li>
 			<li>If a refresh fails the last value stays. A value that can't be read shows as --.</li>
@@ -418,7 +422,7 @@
 		// A fixed header follows the field; a pattern needs a response.
 		var name = /\{\{/.test(a.header) ? (last ? last.API_NAME : "--") : clean(a.header || "", 4);
 		return { type: a.type, name: name, text: last ? last.API_TEXT : "42", pct: last ? last.API_PCT : 42,
-			min: last ? last.API_MIN : "0", max: last ? last.API_MAX : "100" };
+			min: last ? last.API_MIN : "0", max: last ? last.API_MAX : "100", color: a.color || 0 };
 	}
 	function isApi(id) { return id >= API_ID && id < API_ID + API_MAX; }
 	// A plugin source's items as they are now, asked of pkjs while the page is
@@ -459,7 +463,7 @@
 			text = shows.text;
 		}
 		return { type: p.type, name: name, text: text, pct: last ? last.API_PCT : 42,
-			min: last ? last.API_MIN : "0", max: last ? last.API_MAX : "100" };
+			min: last ? last.API_MIN : "0", max: last ? last.API_MAX : "100", color: p.color || 0 };
 	}
 	function isPlugin(id) { return id >= PLUGIN_ID && id < PLUGIN_ID + PLUGIN_MAX; }
 	// The installed plugins' readings (plugin.js catalogue())
@@ -581,6 +585,41 @@
 
 	// A picked hand color is fixed(); 0 follows the scheme, as `own`. draw_hands()
 	function handColor(k, own) { return settings[k] ? "!" + css(chans(settings[k])) : own; }
+	// The watch's 64 colors as a honeycomb of [q, r, argb] in axial hex coordinates.
+	// The 60 non-grays fill rings 1..4 (6 + 12 + 18 + 24): dark in the middle, light
+	// at the rim, hue around. The four grays sit in the corners.
+	var PALETTE = [[-2, -4, 0xFF], [6, -4, 0xEA], [-6, 4, 0xD5], [2, 4, 0xC0]];
+	function total(argb) { var v = chans(argb); return v[0] + v[1] + v[2]; }
+	function hue(argb) {
+		var v = chans(argb), h = Math.atan2(1.732 * (v[1] - v[2]), 2 * v[0] - v[1] - v[2]);
+		return h < 0 ? h + 2 * Math.PI : h;
+	}
+	var hued = [];
+	for (var a = 0xC0; a <= 0xFF; a++) {
+		if (total(a) % 3 || chans(a)[0] !== chans(a)[1] || chans(a)[1] !== chans(a)[2]) {
+			hued.push(a);
+		}
+	}
+	hued.sort(function (a, b) { return total(a) - total(b); });
+	for (var ring = 1; ring <= 4; ring++) {
+		var cells = hued.splice(0, 6 * ring).sort(function (a, b) { return hue(a) - hue(b); });
+		var q = ring, r = 0;  // 3 o'clock, then clockwise
+		[[-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0], [0, 1]].forEach(function (d) {
+			for (var n = 0; n < ring; n++) { PALETTE.push([q, r, cells.shift()]); q += d[0]; r += d[1]; }
+		});
+	}
+	function paletteHtml() {
+		return PALETTE.map(function (c) {
+			var hex = css(chans(c[2]));
+			return '<button type="button" data-argb="' + c[2] + '" aria-label="' + hex + '" style="background:' + hex +
+				";left:" + (c[0] + c[1] / 2 + 4) / 9 * 100 + "%;top:" + (1.5 * c[1] + 6) / 14 * 100 + '%"></button>';
+		}).join("");
+	}
+	// A palette's key: a setting, or "APIS:2" / "PLUGINS:0" for a complication's color (0: the accent)
+	function cardOf(key) { var m = /^(APIS|PLUGINS):(\d+)$/.exec(key); return m && settings[m[1]][m[2]]; }
+	function colorOf(key) { var card = cardOf(key); return card ? card.color || 0 : settings[key]; }
+	// A complication's color as drawn: the picked one fixed, else the accent
+	function apiInk(argb) { return argb ? "!" + css(chans(argb)) : C.accent; }
 	// shade() in ultra-watchface.c: a step darker per channel
 	function shade(c) {
 		var fx = c[0] === "!";
@@ -865,13 +904,17 @@
 			cells(a0, a1, r, t, flip, bands.map(function (b, i) { return i <= lit ? b[1] : C.track; }), -1, cen);
 		}
 		// comp_band_draw: caption on the end, value by the middle; round: both lead the sections
-		function bandGauge(s0, v, bands, caption) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s), value = v >= 0 ? String(v) : "--";
-			var label = g.round ? caption + " " + value : caption;
-			endLabel(s, left, label, fitCap(label, g.TEXT, slen(s) / 2));
+		// `shows`: its text, else v
+		function bandGauge(s0, v, bands, caption, shows) {
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var value = shows != null ? shows : v >= 0 ? String(v) : "--";
+			var label = g.round ? (caption ? caption + " " : "") + value : caption;
+			if (label) {
+				endLabel(s, left, label, fitCap(label, g.TEXT, slen(s) / 2));
+			}
 			sections(s.a0, s.a1, s.r, s.t, left, v, bands);
 			if (!g.round) {
-				along(value, mid(s0), s0.r + g.THUMB, g.TEXT + 2, C.white);
+				along(value, mid(s0), s0.r + g.THUMB, fitCap(value, g.TEXT + 2, slen(s0)), C.white);
 			}
 		}
 		// comp_rain_hourly_draw: laid out like bar, the sections for its fill
@@ -924,21 +967,25 @@
 			var t = temp(weather.TEMP), min = temp(weather.TEMP_MIN), max = temp(weather.TEMP_MAX);
 			return max > min ? clamp(Math.round((t - min) * 100 / (max - min))) : 50;
 		}
+		// SIX in complications/api.c: six even bands in the accent, for Sections
+		function sixBands(ink) { return [16, 33, 50, 66, 83, Infinity].map(function (to) { return [to, ink]; }); }
 		// comp_api_draw: bar like rain, the header for an icon; gauge like temperature, "HEAD value";
 		// text like the countdown, the header curved beside it (round: one line, "HEAD value")
 		function apiCorner(s, a) {
-			var line = (a.name ? a.name + " " : "") + a.text;
-			if (a.type === 2) {
-				rangeGauge(s, a.pct, a.min, a.max, line, [C.accent]);
+			var line = (a.name ? a.name + " " : "") + a.text, ink = apiInk(a.color);
+			if (a.type === 3) {
+				bandGauge(s, a.pct, sixBands(ink), a.name, a.text);
+			} else if (a.type === 2) {
+				rangeGauge(s, a.pct, a.min, a.max, line, [ink]);
 			} else if (a.type === 1) {
-				bar(s, a.pct, C.accent, a.text, { name: a.name });
+				bar(s, a.pct, ink, a.text, { name: a.name });
 			} else {
 				if (!g.round) {
 					line = a.text;
-					along(a.name, mid(s), s.r + g.THUMB + 2, fitCap(a.name, g.TEXT + 2, slen(s)), C.accent);
+					along(a.name, mid(s), s.r + g.THUMB + 2, fitCap(a.name, g.TEXT + 2, slen(s)), ink);
 				}
 				var cut = clip(line, g.TEXT + 2, g.TEXT, slen(s));
-				along(cut[0], mid(s), s.r, cut[1], C.white);
+				along(cut[0], at(s, 50), s.r, cut[1], C.white);  // joined: the run's middle
 			}
 		}
 
@@ -1328,17 +1375,23 @@
 		}
 		// center_api_draw
 		function apiSubdial(c, a) {
+			var ink = apiInk(a.color);
+			if (a.type === 3) {
+				sections(-120, 120, g.SUB_R, 3, false, a.pct, sixBands(ink), c);
+				fit(a.text, [c[0], c[1] - 1], ST, INNER, C.white);
+				return text(a.name, [c[0], c[1] + SL], SS, C.white, 0);
+			}
 			if (a.type === 2) {
-				return subRange(c, a.pct, a.min, a.max, a.text, a.name, [C.accent]);
+				return subRange(c, a.pct, a.min, a.max, a.text, a.name, [ink]);
 			}
 			if (a.type === 1) {
-				gauge(c, a.pct, C.accent);
+				gauge(c, a.pct, ink);
 				fit(a.text, [c[0], c[1] - 1], ST + 2, INNER, C.white);
 				return text(a.name, [c[0], c[1] + SL], SS, C.white, 0);
 			}
-			text(a.name, [c[0], c[1] - g.SUB_R + 5], SS, C.accent, 0);
+			text(a.name, [c[0], c[1] - g.SUB_R + 5], SS, ink, 0);
 			var cut = clip(a.text || "", ST + 2, SS, 2 * g.SUB_R);  // down to its caption's size
-			text(cut[0], [c[0], c[1] + 2], cut[1], C.white, 0);
+			text(cut[0], [c[0], c[1] + (a.name ? 2 : -1)], cut[1], C.white, 0);
 		}
 		var SUBDIAL = {
 			// center_custom_draw: up to 4 characters, as big as fits across the ring
@@ -1724,8 +1777,11 @@
 		$("minute-chip").style.background = handCols[1];
 		$("second-chip").style.background = handCols[2];
 		$("hand-dots").innerHTML = handCols.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join("");
-		[].forEach.call(document.querySelectorAll(".palette button"), function (b) {
-			b.setAttribute("aria-pressed", settings[b.parentNode.dataset.color] === +b.dataset.argb);
+		[].forEach.call(document.querySelectorAll("[data-color] > button"), function (b) {
+			b.setAttribute("aria-pressed", colorOf(b.parentNode.dataset.color) === +b.dataset.argb);
+		});
+		[].forEach.call(document.querySelectorAll("[data-chip]"), function (chip) {
+			chip.style.background = theme(apiInk(colorOf(chip.dataset.chip)), settings.SCHEME);
 		});
 		[].forEach.call($("units").children, function (b, i) { b.setAttribute("aria-pressed", settings.UNITS === i); });
 		$("goal").value = settings.STEP_GOAL;
@@ -1822,6 +1878,12 @@
 	// Its one line when collapsed: "Solar power · Gauge"
 	function apiLabel(i) { return esc(settings.APIS[i].title || _("Custom {0}", i + 1)) + " \u00B7 " + _(API_TYPES[settings.APIS[i].type]); }
 	// Cards being edited. The saved ones start collapsed.
+	// A card's color: the palette, and the accent to go back to
+	function colorRow(key) {
+		return '<details><summary>' + _("Color") + '<span class="chip" data-chip="' + key + '"></span></summary>' +
+			'<div class="palette" data-color="' + key + '" role="group" aria-label="' + _("Color") + '">' + paletteHtml() + "</div>" +
+			'<div data-color="' + key + '"><button type="button" data-argb="0">' + _("Accent") + "</button></div></details>";
+	}
 	var apiOpen = [];
 	function buildApis() {
 		var num = 'type="text" inputmode="decimal" pattern="-?[0-9]+(\\.[0-9]+)?|.*\\{\\{.+\\}\\}.*"';
@@ -1836,6 +1898,7 @@
 				field(i, "text", _("Text"), 'type="text" placeholder="{{results.data.points[1].value}}"') +
 				'<div class="grid">' + field(i, "min", _("Min"), num) + field(i, "max", _("Max"), num) + "</div>" +
 				field(i, "freq", _("Refresh every (minutes)"), 'type="number" min="1" step="1"') +
+				colorRow("APIS:" + i) +
 				'<div class="grid"><button type="button" data-api-remove="' + i + '">' + _("Remove") + "</button>" +
 				'<button type="button" data-api-save="' + i + '">' + _("Done") + "</button></div></div></details>";
 		}).join("");
@@ -1930,7 +1993,7 @@
 	}
 	function buildPlugins() {
 		settings.PLUGINS.forEach(ask);
-		var num = 'type="text" inputmode="decimal" pattern="-?[0-9]+(\\.[0-9]+)?" placeholder="' + _("From plugin") + '"';
+		var num = 'type="text" placeholder="' + _("From plugin") + '"';  // a number or a dragged {{reading}}
 		$("plugins").innerHTML = settings.PLUGINS.map(function (p, i) {
 			var source = sourceOf(p), picked = sourceKey(p);
 			var sources = CATALOG.map(function (c) {
@@ -1957,13 +2020,14 @@
 					return '<option value="' + n + '"' + (p.type === n ? " selected" : "") + (n && !nums.length ? " disabled" : "") + ">" + _(t) + "</option>";
 				}).join("")) + "</div>" +
 				(p.type === 0 ? pluginField(i, "text", _("Text"), 'type="text"') :
-					pluginSelect(i, "property", _("Reading"), readings)) +
+					pluginSelect(i, "property", _("Reading"), readings) +
+					'<div class="grid">' + pluginField(i, "min", _("Min"), num) + pluginField(i, "max", _("Max"), num) + "</div>") +
 				'<p class="soft" data-ppreview="' + i + '" style="margin: 0; font-size: 13px">' + pluginPreview(i) + "</p>" +
 				'<p class="soft" style="margin: 0; font-size: 13px">' + _("Drag a reading into Header or Text, or tap it to add it where you last typed.") + "</p>" +
 				'<div class="tags">' + props.map(function (n) {
 					return '<button type="button" class="tag" draggable="true" data-pattern="' + esc("{{" + n + "}}") + '">' + esc(n.replace(/_/g, " ")) + "</button>";
 				}).join("") + "</div>" +
-				(p.type === 0 ? "" : '<div class="grid">' + pluginField(i, "min", _("Min"), num) + pluginField(i, "max", _("Max"), num) + "</div>") +
+				colorRow("PLUGINS:" + i) +
 				'<div class="grid"><button type="button" data-plugin-remove="' + i + '">' + _("Remove") + "</button>" +
 				'<button type="button" data-plugin-save="' + i + '">' + _("Done") + "</button></div></div></details>";
 		}).join("");
@@ -1974,36 +2038,7 @@
 		return { uuid: c.uuid, name: c.name, category: s.category, item: s.item, property: Object.keys(s.properties)[0], index: 0, type: 0, title: "", header: "", text: "", min: "", max: "" };
 	}
 	buildPlugins();
-	// The watch's 64 colors as a honeycomb of [q, r, argb] in axial hex coordinates.
-	// The 60 non-grays fill rings 1..4 (6 + 12 + 18 + 24): dark in the middle, light
-	// at the rim, hue around. The four grays sit in the corners.
-	var PALETTE = [[-2, -4, 0xFF], [6, -4, 0xEA], [-6, 4, 0xD5], [2, 4, 0xC0]];
-	function total(argb) { var v = chans(argb); return v[0] + v[1] + v[2]; }
-	function hue(argb) {
-		var v = chans(argb), h = Math.atan2(1.732 * (v[1] - v[2]), 2 * v[0] - v[1] - v[2]);
-		return h < 0 ? h + 2 * Math.PI : h;
-	}
-	var hued = [];
-	for (var a = 0xC0; a <= 0xFF; a++) {
-		if (total(a) % 3 || chans(a)[0] !== chans(a)[1] || chans(a)[1] !== chans(a)[2]) {
-			hued.push(a);
-		}
-	}
-	hued.sort(function (a, b) { return total(a) - total(b); });
-	for (var ring = 1; ring <= 4; ring++) {
-		var cells = hued.splice(0, 6 * ring).sort(function (a, b) { return hue(a) - hue(b); });
-		var q = ring, r = 0;  // 3 o'clock, then clockwise
-		[[-1, 1], [-1, 0], [0, -1], [1, -1], [1, 0], [0, 1]].forEach(function (d) {
-			for (var n = 0; n < ring; n++) { PALETTE.push([q, r, cells.shift()]); q += d[0]; r += d[1]; }
-		});
-	}
-	[].forEach.call(document.querySelectorAll(".palette"), function (p) {
-		p.innerHTML = PALETTE.map(function (c) {
-			var hex = css(chans(c[2]));
-			return '<button type="button" data-argb="' + c[2] + '" aria-label="' + hex + '" style="background:' + hex +
-				";left:" + (c[0] + c[1] / 2 + 4) / 9 * 100 + "%;top:" + (1.5 * c[1] + 6) / 14 * 100 + '%"></button>';
-		}).join("");
-	});
+	[].forEach.call(document.querySelectorAll(".palette"), function (p) { p.innerHTML = paletteHtml(); });
 
 	// Pickers with words in them, built again when the language changes
 	function buildWords() {
@@ -2099,9 +2134,11 @@
 							settle(p, s);
 							// Its patterns were the old source's readings
 							p.text = "";
-							if (/\{\{/.test(p.header)) {
-								p.header = "";
-							}
+							["header", "min", "max"].forEach(function (k) {
+								if (/\{\{/.test(p[k])) {
+									p[k] = "";
+								}
+							});
 							if (!s.multiple) {
 								p.index = 0;
 							}
@@ -2173,16 +2210,16 @@
 		into.dispatchEvent(new Event("input", { bubbles: true }));
 	}
 	// Phones' web views drag with a mouse only: by finger the tag floats above it,
-	// and the card's Header or Text it's let go over (the floating tag, which is
+	// and the card's Header, Text, Min or Max it's let go over (the floating tag, which is
 	// what one aims, or the field's label) takes it at the end. A touch that
 	// doesn't move stays a tap (click).
-	var held = null;
+	var held = null, DROPS = ["header", "text", "min", "max"];
 	function dropTarget(tag, ghost) {
 		var r = ghost.getBoundingClientRect();
 		var el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
 		var label = el && el.closest("label");
 		el = label ? label.querySelector("input") : el;
-		var ok = el && (el.dataset.pfield === "header" || el.dataset.pfield === "text") && el.closest("details") === tag.closest("details");
+		var ok = el && DROPS.indexOf(el.dataset.pfield) >= 0 && el.closest("details") === tag.closest("details");
 		return ok ? el : null;
 	}
 	function letGo() {
@@ -2237,7 +2274,7 @@
 	});
 	document.addEventListener("touchcancel", letGo);
 	document.addEventListener("focusin", function (e) {
-		if (e.target.dataset.pfield === "header" || e.target.dataset.pfield === "text") {
+		if (DROPS.indexOf(e.target.dataset.pfield) >= 0) {
 			typedIn = e.target;
 		}
 	});
@@ -2253,7 +2290,7 @@
 		}
 		if (b.dataset.pattern) {
 			var card = b.closest("details");
-			var into = typedIn && card.contains(typedIn) ? typedIn : card.querySelector('[data-pfield="text"]');
+			var into = typedIn && card.contains(typedIn) ? typedIn : card.querySelector('[data-pfield="text"]') || card.querySelector('[data-pfield="header"]');  // bar, gauge: no Text
 			addPattern(into, b.dataset.pattern, into.selectionStart, into.selectionEnd);
 			return;
 		}
@@ -2271,6 +2308,8 @@
 			settings.HANDS = +b.dataset.hands;
 		} else if (b.dataset.ring) {
 			settings.RING = +b.dataset.ring;
+		} else if (b.dataset.argb && cardOf(b.parentNode.dataset.color)) {
+			cardOf(b.parentNode.dataset.color).color = +b.dataset.argb;
 		} else if (b.dataset.argb) {
 			settings[b.parentNode.dataset.color] = +b.dataset.argb;
 			if (b.parentNode.dataset.color === "ACCENT_COLOR") {

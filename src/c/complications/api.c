@@ -10,21 +10,27 @@
 #define PK_EVENT_OLD 26  // the retired Next event's, dropped
 #define API_ALL (API_MAX + PLUGIN_MAX)
 
-enum { API_TEXT, API_BAR, API_GAUGE };  // API_TYPES in src/pkjs/config.js
+enum { API_TEXT, API_BAR, API_GAUGE, API_SECTIONS };  // API_TYPES in src/pkjs/config.js
 
 typedef struct {
   uint8_t type;
   int8_t pct;           // bar and gauge: the value between min and max, -1 = unknown
   char name[6];         // the header: 4 characters for an API one, 5 for a plugin's ("09:30")
-  char text[21];        // corners shrink it to fit
+  char text[41];        // corners shrink it to fit; a joined run fits about 40
   char min[7], max[7];  // gauge end labels
+  uint8_t color;        // GColor8 argb picked for it, 0 = the accent (chrome yellow, themed)
 } Api;
 
 static Api s_api[API_ALL];
 
 void api_init(void) {
   for (int i = 0; i < API_ALL; i++) {
-    persist_read_data(PK_API + i, &s_api[i], sizeof(Api));
+    // ponytail: one saved before text[] grew is dropped; the phone sends it again.
+    if (persist_get_size(PK_API + i) == (int)sizeof(Api)) {
+      persist_read_data(PK_API + i, &s_api[i], sizeof(Api));
+    } else if (persist_exists(PK_API + i)) {
+      persist_delete(PK_API + i);
+    }
   }
   // ponytail: the old layout's values are gone, the phone sends the API ones again when it connects.
   for (int i = 0; i < API_MAX; i++) {
@@ -53,6 +59,9 @@ bool api_handle_message(DictionaryIterator *iter) {
   if ((t = dict_find(iter, MESSAGE_KEY_API_PCT))) {
     a->pct = clamp_i32(t->value->int32, -1, 100);
   }
+  if ((t = dict_find(iter, MESSAGE_KEY_API_COLOR))) {
+    a->color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
+  }
   const struct { uint32_t key; char *dst; size_t size; } texts[] = {
     { MESSAGE_KEY_API_NAME, a->name, sizeof(a->name) },
     { MESSAGE_KEY_API_TEXT, a->text, sizeof(a->text) },
@@ -78,10 +87,23 @@ int api_index(ComplicationId id) {
   return -1;
 }
 
-static const uint8_t FILL = GColorChromeYellowARGB8;  // a gauge's arc
-
 static const char *api_text(const Api *a) {
   return a->text[0] ? a->text : "--";  // nothing received yet
+}
+
+// Its color: the one picked, kept in any scheme, else chrome yellow, which
+// follows the scheme (the accent's).
+static GColor api_ink(const Api *a) {
+  return a->color ? fixed((GColor){ .argb = a->color }) : GColorChromeYellow;
+}
+
+// Sections: six even bands in its color, lit up to the one pct is in, like
+// the AQI's. pct is the band value; -1 none lit.
+static void six_bands(Band six[6], GColor ink) {
+  static const int16_t TO[6] = { 16, 33, 50, 66, 83, INT16_MAX };
+  for (int n = 0; n < 6; n++) {
+    six[n] = (Band){ TO[n], ink.argb };
+  }
 }
 
 // Bar: like rain, the header where its icon goes. Gauge: like temperature,
@@ -91,37 +113,48 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i) {
   const Api *a = &s_api[i];
   char buf[sizeof(a->name) + sizeof(a->text)];
   snprintf(buf, sizeof(buf), "%s%s%s", a->name, a->name[0] ? " " : "", api_text(a));
-  if (a->type == API_GAUGE) {
-    comp_range_draw(ctx, s, a->pct, a->min, a->max, buf, &FILL, 1);
+  GColor ink = api_ink(a);
+  Band six[6];
+  six_bands(six, ink);
+  if (a->type == API_SECTIONS) {
+    comp_band_draw(ctx, s, a->pct, six, a->name, api_text(a));
+  } else if (a->type == API_GAUGE) {
+    comp_range_draw(ctx, s, a->pct, a->min, a->max, buf, &ink.argb, 1);
   } else if (a->type == API_BAR) {
-    comp_fill_gauge(ctx, s, a->pct, GColorChromeYellow, COMP_TRACK, api_text(a), a->name);
+    comp_fill_gauge(ctx, s, a->pct, ink, COMP_TRACK, api_text(a), a->name);
   } else {
 #if !defined(PBL_PLATFORM_GABBRO)
     snprintf(buf, sizeof(buf), "%s", api_text(a));
-    text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), GColorChromeYellow);
+    text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
 #endif
-    // A long one (an event's name) cut short rather than too small to read
+    // A long one (an event's name) cut short rather than too small to read. Joined
+    // corners: centered on the whole run, not its owner's corner, to use all of it.
     int size = comp_clip(ctx, buf, COMP_TEXT + 2, COMP_TEXT, slot_len(s));
-    text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
+    text_draw_along(ctx, buf, slot_point(s, 50, 0), s->center, size, GColorWhite);
   }
 }
 
 void center_api_draw(GContext *ctx, GPoint c, int i) {
   const Api *a = &s_api[i];
   int inner = 2 * SUB_R - SUB_T - 4;  // inside the ring
-  if (a->type == API_GAUGE) {
-    center_range_draw(ctx, c, a->pct, a->min, a->max, api_text(a), a->name, &FILL, 1);
+  GColor ink = api_ink(a);
+  Band six[6];
+  six_bands(six, ink);
+  if (a->type == API_SECTIONS) {
+    center_band_draw(ctx, c, a->pct, six, a->name, api_text(a));
+  } else if (a->type == API_GAUGE) {
+    center_range_draw(ctx, c, a->pct, a->min, a->max, api_text(a), a->name, &ink.argb, 1);
   } else if (a->type == API_BAR) {
     // The value in the ring, the name in its gap.
-    center_gauge(ctx, c, a->pct, GColorChromeYellow);
+    center_gauge(ctx, c, a->pct, ink);
     center_fit_text(ctx, api_text(a), GPoint(c.x, c.y - 1), SUB_TEXT + 2, inner, GColorWhite);
     text_draw(ctx, a->name, GPoint(c.x, c.y + SUB_LOW), SUB_SMALL, GColorWhite);
   } else {
     // No ring: the name as a caption over the value.
-    text_draw(ctx, a->name, GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL, GColorChromeYellow);
+    text_draw(ctx, a->name, GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL, ink);
     char buf[sizeof(a->text)];
     snprintf(buf, sizeof(buf), "%s", api_text(a));
     int size = comp_clip(ctx, buf, SUB_TEXT + 2, SUB_SMALL, 2 * SUB_R);  // down to its caption's size
-    text_draw(ctx, buf, GPoint(c.x, c.y + 2), size, GColorWhite);
+    text_draw(ctx, buf, GPoint(c.x, c.y + (a->name[0] ? 2 : -1)), size, GColorWhite);  // no caption: centered
   }
 }

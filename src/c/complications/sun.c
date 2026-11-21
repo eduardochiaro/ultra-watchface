@@ -17,7 +17,7 @@ static void sun_time(char *buf, size_t n, int min) {
 // No bar: both times curved along the arc's middle, the sun toward the corner
 // (gabbro: leading the text).
 void comp_sun_draw(GContext *ctx, const Slot *s) {
-  char up[8], down[8], buf[32] = "--";
+  char up[16], down[16], buf[40] = "--";
   if (sun_known()) {
     sun_time(up, sizeof(up), g_weather.sunrise);
     sun_time(down, sizeof(down), g_weather.sunset);
@@ -30,7 +30,7 @@ void comp_sun_draw(GContext *ctx, const Slot *s) {
 // its arrow below. At night the ring is the night, sunset to sunrise, dimmer.
 // ponytail: tomorrow's sunrise is taken as today's, a minute or two off.
 void center_sun_draw(GContext *ctx, GPoint c) {
-  char buf[8] = "--";
+  char buf[16] = "--";
   bool day = false;
   if (sun_known()) {
     time_t t = time(NULL);

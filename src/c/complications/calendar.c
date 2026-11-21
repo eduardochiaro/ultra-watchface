@@ -188,14 +188,14 @@ void comp_week_draw(GContext *ctx, const Slot *s) {
   struct tm *t = today();
   Band bands[7];
   week_bands(t, bands);
-  comp_band_draw(ctx, s, t->tm_mday, bands, words()->days[t->tm_wday]);
+  comp_band_draw(ctx, s, t->tm_mday, bands, words()->days[t->tm_wday], NULL);
 }
 
 void center_week_draw(GContext *ctx, GPoint c) {
   struct tm *t = today();
   Band bands[7];
   week_bands(t, bands);
-  center_band_draw(ctx, c, t->tm_mday, bands, words()->days[t->tm_wday]);
+  center_band_draw(ctx, c, t->tm_mday, bands, words()->days[t->tm_wday], NULL);
 }
 
 static int month_days(const struct tm *t) {

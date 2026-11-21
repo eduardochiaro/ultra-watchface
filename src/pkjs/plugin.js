@@ -8,7 +8,9 @@ var config = require('./config');
 var i18n = require('./i18n');
 var send = require('./send');
 var short = require('./api').short;
-var PLUGIN_KEY = 'ultra-plugin';  // last message per complication, for the settings preview
+// Last message per complication, for the settings preview and to skip resends.
+// ponytail: -2 since the watch's text[] grew and dropped what it had: all go again once.
+var PLUGIN_KEY = 'ultra-plugin-2';
 
 // The shapes a corner or subdial can draw: no bitmaps, no series.
 var SHAPES = ['shortText', 'longText', 'numericValue', 'boolean', 'timestamp'];
@@ -49,12 +51,24 @@ function catalogue() {
 // The readings a complication needs: its own, and those its patterns name.
 function needs(p) {
   var out = [p.property];
-  (p.header + ' ' + p.text).replace(config.PLUGIN_PATTERN, function (m, name) {
+  [p.header, p.text, p.min, p.max].join(' ').replace(config.PLUGIN_PATTERN, function (m, name) {
     if (out.indexOf(name) < 0) {
       out.push(name);
     }
   });
   return out;
+}
+
+// A range end: '' the plugin's own, else a number or {{reading}} patterns
+// filled with their number readings (NaN for one with none: no range).
+function bound(s, props, own) {
+  if (s === '') {
+    return own;
+  }
+  return Number(s.replace(config.PLUGIN_PATTERN, function (m, name) {
+    var r = props[name];
+    return r && r.numericValue && typeof r.numericValue.value === 'number' ? r.numericValue.value : 'NaN';
+  }));
 }
 
 // p: a settings.PLUGINS entry, i its number. envelope: the source's update, or
@@ -66,7 +80,7 @@ function buildMessage(p, i, envelope, words) {
   var props = (instance && instance.properties) || {}, r = props[p.property];
   var fixed = !/\{\{/.test(p.header);
   var msg = { API_INDEX: config.API_MAX + i, API_TYPE: p.type, API_NAME: fixed ? config.clean(p.header, 5) : '--',
-    API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '' };
+    API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '', API_COLOR: p.color || 0 };
   if (!instance) {
     return msg;
   }
@@ -77,8 +91,8 @@ function buildMessage(p, i, envelope, words) {
   if (p.type === 0 || !n || typeof n.value !== 'number') {
     return msg;
   }
-  // Bar and gauge: the value between the range set here, else the plugin's own.
-  var min = p.min !== '' ? Number(p.min) : n.min, max = p.max !== '' ? Number(p.max) : n.max;
+  // Bar, gauge and sections: the value between the range set here, else the plugin's own.
+  var min = bound(p.min, props, n.min), max = bound(p.max, props, n.max);
   if (max > min) {
     msg.API_PCT = Math.max(0, Math.min(100, Math.round((n.value - min) * 100 / (max - min))));
     msg.API_MIN = short(min);
@@ -142,6 +156,7 @@ function update(msg, i) {
 function start(changed) {
   subs.forEach(function (sub) { sub.unsubscribe(); });
   subs = [];
+  localStorage.removeItem('ultra-plugin');  // the old PLUGIN_KEY
   try {
     sent = changed ? [] : JSON.parse(localStorage.getItem(PLUGIN_KEY)) || [];
   } catch (e) {
@@ -176,4 +191,4 @@ function start(changed) {
   });
 }
 
-module.exports = { start: start, catalogue: catalogue, buildMessage: buildMessage, peek: peek, PLUGIN_KEY: PLUGIN_KEY };
+module.exports = { start: start, needs: needs, catalogue: catalogue, buildMessage: buildMessage, peek: peek, PLUGIN_KEY: PLUGIN_KEY };

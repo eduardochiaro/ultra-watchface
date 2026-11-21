@@ -20,9 +20,9 @@ var texts = config.withDefaults({ TEXT_TL: 'Héllo <b>&"x" 12:30 and more', TEXT
 assert.deepStrictEqual([texts.TEXT_TL, texts.TEXT_B, texts.TEXT_TR, texts.TEXT_BR], ['Héllo bx 12', 'Hell', 'Lódz ÉÉÉ', 'São Ørsted']);
 
 // Custom API complications: cleaned on the way in, kept off the settings message
-var apis = config.withDefaults({ APIS: [{ url: ' https://x.test/a ', freq: 0.2, type: '2', title: ' Solar power ', header: '{{u}}', text: '{{a}}', min: 5 }, null, { name: 'KW' }] }).APIS;
-assert.deepStrictEqual(apis.slice(0, 2), [{ url: 'https://x.test/a', freq: 1, type: 2, title: 'Solar power', header: '{{u}}', text: '{{a}}', min: '5', max: '100' },
-  { url: '', freq: 10, type: 0, title: '', header: '', text: '', min: '0', max: '100' }]);
+var apis = config.withDefaults({ APIS: [{ url: ' https://x.test/a ', freq: 0.2, type: '2', title: ' Solar power ', header: '{{u}}', text: '{{a}}', min: 5, color: 0xF8 }, { color: 0x12 }, { name: 'KW' }] }).APIS;
+assert.deepStrictEqual(apis.slice(0, 2), [{ url: 'https://x.test/a', freq: 1, type: 2, title: 'Solar power', header: '{{u}}', text: '{{a}}', min: '5', max: '100', color: 0xF8 },
+  { url: '', freq: 10, type: 0, title: '', header: '', text: '', min: '0', max: '100', color: 0 }], 'a color off the palette is the accent');
 assert.deepStrictEqual([apis[2].title, apis[2].header, apis[2].name], ['KW', 'KW', undefined], 'the old name is both');
 assert.strictEqual(config.toMessage(config.withDefaults({ APIS: apis })).APIS, undefined);
 assert.strictEqual(config.withDefaults({ APIS: new Array(20) }).APIS.length, config.API_MAX);
@@ -31,14 +31,14 @@ assert.strictEqual(config.withDefaults({ APIS: new Array(20) }).APIS.length, con
 var buildMessage = require('../src/pkjs/api').buildMessage;
 var data = { results: { data: { points: [{ value: 1 }, { value: 12.3456, hi: 20 }] } }, on: true };
 assert.deepStrictEqual(buildMessage({ type: 2, header: 'KW', text: '{{ results.data.points[1].value }} kW', min: '10', max: '{{results.data.points[1].hi}}' }, 3, data),
-  { API_INDEX: 3, API_TYPE: 2, API_NAME: 'KW', API_TEXT: '12.35 kW', API_PCT: 23, API_MIN: '10', API_MAX: '20' });
+  { API_INDEX: 3, API_TYPE: 2, API_NAME: 'KW', API_TEXT: '12.35 kW', API_PCT: 23, API_MIN: '10', API_MAX: '20', API_COLOR: 0 });
 assert.strictEqual(buildMessage({ type: 0, header: '', text: 'CO2 {{nope.x}} {{on}} é', min: '0', max: '100' }, 0, data).API_TEXT, 'CO2 -- true é');
 assert.strictEqual(buildMessage({ type: 1, header: '', text: '{{results.data.points[0].value}}', min: 'abc', max: '100' }, 0, data).API_PCT, -1, 'min not a number');
 assert.strictEqual(buildMessage({ type: 1, header: '', text: '{{results.data.points[0].value}}', min: '-50000', max: '2' }, 0, data).API_MIN, '-50k');
 assert.deepStrictEqual(buildMessage({ type: 1, header: 'X', text: '{{a}}', min: '0', max: '1' }, 1, null),
-  { API_INDEX: 1, API_TYPE: 1, API_NAME: 'X', API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '' }, 'no response');
-var long = buildMessage({ type: 0, header: '{{unit}}!', text: 'Living room {{results.data.points[1].value}} ppm' }, 0, { unit: 'kWh/d', results: data.results });
-assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 pp'], 'header pattern, 4 characters; text 20');
+  { API_INDEX: 1, API_TYPE: 1, API_NAME: 'X', API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '', API_COLOR: 0 }, 'no response');
+var long = buildMessage({ type: 0, header: '{{unit}}!', text: 'Living room {{results.data.points[1].value}} ppm, the sensor by the window' }, 0, { unit: 'kWh/d', results: data.results });
+assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 ppm, the sensor by the'], 'header pattern, 4 characters; text 40');
 assert.strictEqual(buildMessage({ type: 0, header: '{{unit}}', text: '' }, 0, null).API_NAME, '--', 'header pattern, no response');
 
 assert.deepStrictEqual([config.withDefaults({ SLOT_TL: 55, CENTER_B: 55 }).SLOT_TL, config.withDefaults({ CENTER_B: 55 }).CENTER_B], [0, 0], 'the retired Next event: none');
@@ -51,7 +51,18 @@ var pluginMessage = require('../src/pkjs/plugin').buildMessage;
 function reading(r) { return { instances: [{ instanceId: 'a', properties: {} }, { instanceId: 'b', properties: { level: r } }] }; }
 var pm = pluginMessage({ property: 'level', index: 1, type: 2, header: 'Phone', min: '', max: '' }, 0,
   reading({ shortText: { text: '64%' }, numericValue: { value: 64, unit: '%', min: 0, max: 200 } }));
-assert.deepStrictEqual(pm, { API_INDEX: config.API_MAX, API_TYPE: 2, API_NAME: 'Phone', API_TEXT: '64%', API_PCT: 32, API_MIN: '0', API_MAX: '200' }, 'gauge: shortText, the plugin\'s range');
+assert.deepStrictEqual(pm, { API_INDEX: config.API_MAX, API_TYPE: 2, API_NAME: 'Phone', API_TEXT: '64%', API_PCT: 32, API_MIN: '0', API_MAX: '200', API_COLOR: 0 }, 'gauge: shortText, the plugin\'s range');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 3, header: '', min: '0', max: '200' }, 0, reading({ numericValue: { value: 50 } })).API_PCT, 25, 'sections: placed like bar and gauge');
+assert.strictEqual(config.API_TYPES[3], 'Sections');
+assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 1, header: '', min: '', max: '', color: 0xF0 }, 0, null).API_COLOR, 0xF0, 'its color goes to the watch');
+assert.strictEqual(config.withDefaults({ PLUGINS: [{ color: 7 }] }).PLUGINS[0].color, 0, 'off the palette: the accent');
+var ranged = { instances: [{}, { properties: { level: { numericValue: { value: 15 } }, low: { numericValue: { value: 10 } }, high: { numericValue: { value: 30 } }, name: { shortText: { text: 'x' } } } }] };
+var rp = { property: 'level', index: 1, type: 2, header: '', text: '', min: '{{low}}', max: '{{ high }}' };
+pm = pluginMessage(rp, 0, ranged);
+assert.deepStrictEqual([pm.API_PCT, pm.API_MIN, pm.API_MAX], [25, '10', '30'], 'range from readings');
+assert.strictEqual(pluginMessage(Object.assign({}, rp, { max: '{{name}}' }), 0, ranged).API_PCT, -1, 'range end not a number: no range');
+assert.deepStrictEqual(require('../src/pkjs/plugin').needs(rp), ['level', 'low', 'high'], 'subscribes to range readings');
+assert.deepStrictEqual(config.withDefaults({ PLUGINS: [{ min: '{{low}}', max: '{{high}}' }, { min: '{{low}}', max: '{{high}}' }] }).PLUGINS.map(function (q) { return q.min + q.max; }), ['{{low}}{{high}}', '{{low}}{{high}}'], 'patterns kept');
 assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 1, header: '', min: '0', max: '100' }, 2, reading({ numericValue: { value: 21.456, unit: '°C' } })).API_PCT, 21, 'range set here');
 assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 2, reading({ numericValue: { value: 21.456, unit: '°C' } })).API_TEXT, '21.46°C', 'number and unit');
 assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 0, reading({ boolean: { value: false } }), i18n_FACE().de).API_TEXT, 'AUS', 'boolean, in the face\'s words');
@@ -341,7 +352,7 @@ svg = screen();
 assert.ok(svg.indexOf('>21°C</text>') > 0 && svg.indexOf('>TEMP</text>') > 0, 'plugin corner: last value, the header beside it');
 assert.ok(svg.indexOf('>42</text>') > 0, 'plugin subdial: sample value');
 assert.ok(els.corners.innerHTML.indexOf('<optgroup label="Plugins"><option value="59" selected>weather / location</option>') > 0 && els.corners.innerHTML.indexOf('<option value="61">wind speed</option>') > 0, 'plugin options: Text named by its source, a gauge by its reading');
-var cards = els.plugins.innerHTML.split('<details');
+var cards = els.plugins.innerHTML.split('<details class="card');
 assert.ok(cards[1].indexOf('<option value="w|weather|location" selected>weather / location</option>') > 0 && cards[1].indexOf('data-pfield="text"') > 0 && cards[1].indexOf('data-pfield="property"') < 0 && cards[1].indexOf('data-pfield="min"') < 0, 'Text card: its Text, no Reading or range');
 assert.ok(cards[3].indexOf('data-pfield="text"') < 0 && cards[3].indexOf('<option value="wind_speed" selected>wind speed</option>') > 0 && cards[3].indexOf('>temperature</option>') < 0 && cards[3].indexOf('data-pfield="min"') > 0, 'gauge card: a number Reading (one without moves to one with), and its range');
 assert.ok(els.plugins.innerHTML.indexOf('>Old (not installed)</option>') > 0, 'a plugin gone: kept, marked');

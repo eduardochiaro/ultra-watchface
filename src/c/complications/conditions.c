@@ -50,7 +50,7 @@ void center_weather_temp_draw(GContext *ctx, GPoint c) {
     text_draw(ctx, "--", c, SUB_TEXT, icon_color());
     return;
   }
-  char buf[8];
+  char buf[16];
   snprintf(buf, sizeof(buf), "%d°", g_weather.temp);
   text_draw(ctx, icon, GPoint(c.x, c.y - SUB_R / 3), SUB_R, icon_color());
   text_draw(ctx, buf, GPoint(c.x, c.y + SUB_R / 2 + 1), SUB_TEXT, GColorWhite);

@@ -4,7 +4,7 @@
 // Relative humidity now, laid out like the rain bar.
 void comp_humidity_draw(GContext *ctx, const Slot *s) {
   int v = g_weather.valid ? g_weather.humidity : -1;
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (v >= 0) {
     snprintf(buf, sizeof(buf), "%d" CORNER_PCT, v);
   }
@@ -14,7 +14,7 @@ void comp_humidity_draw(GContext *ctx, const Slot *s) {
 // Like rain without the thumb: a drop under the value.
 void center_humidity_draw(GContext *ctx, GPoint c) {
   int v = g_weather.valid ? g_weather.humidity : -1;
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (v >= 0) {
     snprintf(buf, sizeof(buf), "%d" SMALL_PCT, v);
   }

@@ -3,7 +3,7 @@
 #include "../settings.h"
 
 void comp_rain_draw(GContext *ctx, const Slot *s) {
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (g_weather.valid) {
     snprintf(buf, sizeof(buf), "%d" CORNER_PCT, g_weather.rain);
   }
@@ -13,7 +13,7 @@ void comp_rain_draw(GContext *ctx, const Slot *s) {
 
 // A thumb at the fill's end; "30%" shrinks to fit inside the ring, the umbrella under it.
 void center_rain_draw(GContext *ctx, GPoint c) {
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (g_weather.valid) {
     Slot s = center_ring(c);
     center_gauge(ctx, c, g_weather.rain, GColorPictonBlue);
@@ -71,7 +71,7 @@ static int rain_shades(uint8_t argb[6]) {
 void comp_rain_hourly_draw(GContext *ctx, const Slot *s) {
   uint8_t argb[6];
   int now = rain_shades(argb), left = slot_left_end(s);
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (now >= 0) {
     snprintf(buf, sizeof(buf), "%d" CORNER_PCT, now);
   }
@@ -85,7 +85,7 @@ void comp_rain_hourly_draw(GContext *ctx, const Slot *s) {
 void center_rain_hourly_draw(GContext *ctx, GPoint c) {
   uint8_t argb[6];
   int now = rain_shades(argb);
-  char buf[8] = "--";
+  char buf[16] = "--";
   if (now >= 0) {
     snprintf(buf, sizeof(buf), "%d" SMALL_PCT, now);
   }

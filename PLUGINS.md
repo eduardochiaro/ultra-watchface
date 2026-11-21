@@ -85,7 +85,7 @@ What Ultra fetches itself could be offered to other faces:
   a custom API complication's domain is asked about the first time it is fetched.
 - Settings → Plugins: up to 8, each a reading from `Pebble.enumeratePlugins()` (plugin, then
   `category / item`, then property), which instance ("Which one", 1 = the first), Text / Bar /
-  Gauge, a title, and Header (5 characters) and Text, fixed or with `{{property}}` patterns filled
+  Gauge / Sections, a title, and Header (5 characters) and Text, fixed or with `{{property}}` patterns filled
   from that instance: `{{starts_at}}` over `{{name}}` is the next calendar event. Min and max
   override the reading's own range. Complications 59-66 (`COMP_PLUGIN`).
 - `src/pkjs/plugin.js` subscribes to each shown one and sends the same message as an API

@@ -129,10 +129,10 @@ var PAGE = {
       "GET simple uniquement, sans en-têtes : une clé d'API doit aller dans l'URL.",
     'Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.':
       "Le titre la nomme ici. L'en-tête est ce que le cadran affiche avec la valeur : 4 caractères au plus, fixe ou un {{motif}}.",
-    'Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
-      'Le texte affiche 20 caractères au plus : lettres, chiffres, espaces et % , - . / : uniquement. Dans un coin, un texte long rétrécit pour tenir. Les nombres sont arrondis à 2 décimales.',
-    'Bar and gauge place the first {{value}} in Text between min and max, in the accent color.':
-      "Barre et jauge placent la première {{valeur}} du texte entre min et max, dans la couleur d'accent.",
+    'Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
+      'Le texte affiche 40 caractères au plus : lettres, chiffres, espaces et % , - . / : uniquement. Dans un coin, un texte long rétrécit pour tenir. Les nombres sont arrondis à 2 décimales.',
+    'Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.':
+      "Barre, jauge et sections placent la première {{valeur}} du texte entre min et max, dans la couleur d'accent.",
     "A bar's value shrinks to leave half the corner to the bar.":
       "La valeur d'une barre rétrécit pour laisser la moitié du coin à la barre.",
     'A gauge in the center hides min and max longer than 3 characters.':
@@ -142,6 +142,7 @@ var PAGE = {
     'Add complication': 'Ajouter une complication',
     'Background color': 'Couleur de fond',
     'Accent': 'Accent',
+    'Color': 'Couleur',
     'Rectangular': 'Rectangulaire',
     "The ring follows the screen's edge.": "La lunette suit le bord de l'écran.",
     'Band': 'Bande',
@@ -342,10 +343,10 @@ var PAGE = {
       'Nur einfaches GET, keine Header: Ein API-Schlüssel muss in die URL.',
     'Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.':
       'Der Titel benennt sie hier. Der Kopf ist, was das Zifferblatt mit dem Wert zeigt: bis zu 4 Zeichen, fest oder ein {{Muster}}.',
-    'Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
-      'Text zeigt bis zu 20 Zeichen: nur Buchstaben, Ziffern, Leerzeichen und % , - . / :. In einer Ecke schrumpft ein langer Text, bis er passt. Zahlen werden auf 2 Nachkommastellen gerundet.',
-    'Bar and gauge place the first {{value}} in Text between min and max, in the accent color.':
-      'Balken und Skala setzen den ersten {{Wert}} im Text zwischen Min und Max, in der Akzentfarbe.',
+    'Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
+      'Text zeigt bis zu 40 Zeichen: nur Buchstaben, Ziffern, Leerzeichen und % , - . / :. In einer Ecke schrumpft ein langer Text, bis er passt. Zahlen werden auf 2 Nachkommastellen gerundet.',
+    'Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.':
+      'Balken, Skala und Abschnitte setzen den ersten {{Wert}} im Text zwischen Min und Max, in der Akzentfarbe.',
     "A bar's value shrinks to leave half the corner to the bar.":
       'Der Wert eines Balkens schrumpft, damit dem Balken die halbe Ecke bleibt.',
     'A gauge in the center hides min and max longer than 3 characters.':
@@ -355,6 +356,7 @@ var PAGE = {
     'Add complication': 'Komplikation hinzufügen',
     'Background color': 'Hintergrundfarbe',
     'Accent': 'Akzent',
+    'Color': 'Farbe',
     'Rectangular': 'Rechteckig',
     "The ring follows the screen's edge.": 'Die Lünette folgt dem Bildschirmrand.',
     'Band': 'Band',
@@ -555,10 +557,10 @@ var PAGE = {
       'Alleen gewone GET, geen headers: een API-sleutel moet in de URL.',
     'Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.':
       'De titel geeft hem hier een naam. De kop is wat de wijzerplaat bij de waarde toont: tot 4 tekens, vast of een {{patroon}}.',
-    'Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
-      'Tekst toont tot 20 tekens: alleen letters, cijfers, spaties en % , - . / :. In een hoek krimpt een lange tekst tot hij past. Getallen worden afgerond op 2 decimalen.',
-    'Bar and gauge place the first {{value}} in Text between min and max, in the accent color.':
-      'Balk en meter zetten de eerste {{waarde}} in Tekst tussen min en max, in de accentkleur.',
+    'Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
+      'Tekst toont tot 40 tekens: alleen letters, cijfers, spaties en % , - . / :. In een hoek krimpt een lange tekst tot hij past. Getallen worden afgerond op 2 decimalen.',
+    'Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.':
+      'Balk, meter en vakken zetten de eerste {{waarde}} in Tekst tussen min en max, in de accentkleur.',
     "A bar's value shrinks to leave half the corner to the bar.":
       'De waarde van een balk krimpt om de helft van de hoek aan de balk te laten.',
     'A gauge in the center hides min and max longer than 3 characters.':
@@ -568,6 +570,7 @@ var PAGE = {
     'Add complication': 'Complicatie toevoegen',
     'Background color': 'Achtergrondkleur',
     'Accent': 'Accent',
+    'Color': 'Kleur',
     'Rectangular': 'Rechthoekig',
     "The ring follows the screen's edge.": 'De ring volgt de rand van het scherm.',
     'Band': 'Band',
@@ -768,10 +771,10 @@ var PAGE = {
       "Solo GET semplice, senza header: una chiave API va messa nell'URL.",
     'Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.':
       "Il titolo la nomina qui. L'intestazione è ciò che il quadrante mostra con il valore: fino a 4 caratteri, fissa o un {{modello}}.",
-    'Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
-      'Il testo mostra fino a 20 caratteri: solo lettere, cifre, spazi e % , - . / :. In un angolo un testo lungo si riduce per starci. I numeri sono arrotondati a 2 decimali.',
-    'Bar and gauge place the first {{value}} in Text between min and max, in the accent color.':
-      "Barra e indicatore mettono il primo {{valore}} del testo tra min e max, nel colore d'accento.",
+    'Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
+      'Il testo mostra fino a 40 caratteri: solo lettere, cifre, spazi e % , - . / :. In un angolo un testo lungo si riduce per starci. I numeri sono arrotondati a 2 decimali.',
+    'Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.':
+      "Barra, indicatore e sezioni mettono il primo {{valore}} del testo tra min e max, nel colore d'accento.",
     "A bar's value shrinks to leave half the corner to the bar.":
       'Il valore di una barra si riduce per lasciare metà angolo alla barra.',
     'A gauge in the center hides min and max longer than 3 characters.':
@@ -781,6 +784,7 @@ var PAGE = {
     'Add complication': 'Aggiungi complicazione',
     'Background color': 'Colore di sfondo',
     'Accent': 'Accento',
+    'Color': 'Colore',
     'Rectangular': 'Rettangolare',
     "The ring follows the screen's edge.": 'La lunetta segue il bordo dello schermo.',
     'Band': 'Fascia',
@@ -981,10 +985,10 @@ var PAGE = {
       'Solo GET simple, sin cabeceras: una clave de API tiene que ir en la URL.',
     'Title names it here. Header is what the face shows with the value: up to 4 characters, fixed or a {{pattern}}.':
       'El título la nombra aquí. La cabecera es lo que la esfera muestra con el valor: hasta 4 caracteres, fija o un {{patrón}}.',
-    'Text shows up to 20 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
-      'El texto muestra hasta 20 caracteres: solo letras, cifras, espacios y % , - . / :. En una esquina, uno largo se encoge para caber. Los números se redondean a 2 decimales.',
-    'Bar and gauge place the first {{value}} in Text between min and max, in the accent color.':
-      'Barra e indicador sitúan el primer {{valor}} del texto entre mín y máx, en el color de acento.',
+    'Text shows up to 40 characters: letters, digits, spaces and % , - . / : only. In a corner a long one shrinks to fit. Numbers are rounded to 2 decimals.':
+      'El texto muestra hasta 40 caracteres: solo letras, cifras, espacios y % , - . / :. En una esquina, uno largo se encoge para caber. Los números se redondean a 2 decimales.',
+    'Bar, gauge and sections place the first {{value}} in Text between min and max, in the accent color.':
+      'Barra, indicador y secciones sitúan el primer {{valor}} del texto entre mín y máx, en el color de acento.',
     "A bar's value shrinks to leave half the corner to the bar.":
       'El valor de una barra se encoge para dejarle media esquina a la barra.',
     'A gauge in the center hides min and max longer than 3 characters.':
@@ -994,6 +998,7 @@ var PAGE = {
     'Add complication': 'Añadir complicación',
     'Background color': 'Color de fondo',
     'Accent': 'Acento',
+    'Color': 'Color',
     'Rectangular': 'Rectangular',
     "The ring follows the screen's edge.": 'El bisel sigue el borde de la pantalla.',
     'Band': 'Banda',
