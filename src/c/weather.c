@@ -12,11 +12,12 @@ void weather_init(void) {
   persist_read_data(PK_WEATHER, &g_weather, sizeof(g_weather));
 }
 
-bool weather_handle_message(DictionaryIterator *iter) {
+bool weather_handle_message(DictionaryIterator *iter, bool *changed) {
   Tuple *t = dict_find(iter, MESSAGE_KEY_TEMP);
   if (!t) {
     return false;
   }
+  Weather old = g_weather;
   g_weather.temp = t->value->int32;
   const struct { uint32_t key; int16_t *dst; } fields[] = {
     { MESSAGE_KEY_TEMP_MIN, &g_weather.temp_min },
@@ -62,7 +63,12 @@ bool weather_handle_message(DictionaryIterator *iter) {
     memcpy(g_weather.rain_hours, r->value->data, r->length < RAIN_HOURS ? r->length : RAIN_HOURS);
   }
   g_weather.valid = true;
-  persist_write_data(PK_WEATHER, &g_weather, sizeof(g_weather));
+  // The same weather again (the phone sends it whole when it starts): no flash
+  // write, no redraw.
+  *changed = memcmp(&old, &g_weather, sizeof(g_weather)) != 0;
+  if (*changed) {
+    persist_write_data(PK_WEATHER, &g_weather, sizeof(g_weather));
+  }
   return true;
 }
 

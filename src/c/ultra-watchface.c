@@ -937,7 +937,8 @@ static void subscribe_ticks(void) {
   { MESSAGE_KEY_##key, MESSAGE_KEY_##text_key, MESSAGE_KEY_##zone_key, &g_settings.id, g_settings.text, sizeof(g_settings.text), &g_settings.zone }
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
-  if (!weather_handle_message(iter) && !api_handle_message(iter)) {
+  bool changed = true;  // settings: always drawn again
+  if (!weather_handle_message(iter, &changed) && !api_handle_message(iter, &changed)) {
     const struct { uint32_t key, text_key, zone_key; uint8_t *id; char *text; size_t size; int16_t *zone; } places[] = {
       PLACE(SLOT_TL, TEXT_TL, ZONE_TL, slots[SLOT_POS_TL], slot_text[SLOT_POS_TL], zone[0]),
       PLACE(SLOT_TR, TEXT_TR, ZONE_TR, slots[SLOT_POS_TR], slot_text[SLOT_POS_TR], zone[1]),
@@ -1024,8 +1025,10 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     subscribe_shake();
     saver_stir();
   }
-  s_stale = true;
-  layer_mark_dirty(s_layer);
+  if (changed) {
+    s_stale = true;
+    layer_mark_dirty(s_layer);
+  }
 }
 
 static void window_load(Window *window) {

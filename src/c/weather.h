@@ -44,5 +44,6 @@ const char *weather_icon(void);
 const char *weather_name(void);
 
 void weather_init(void);
-// True when the message carried weather (and g_weather was updated).
-bool weather_handle_message(DictionaryIterator *iter);
+// True when the message carried weather (and g_weather was updated);
+// *changed then says whether it differs from what the watch had.
+bool weather_handle_message(DictionaryIterator *iter, bool *changed);

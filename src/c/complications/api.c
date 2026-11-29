@@ -43,16 +43,17 @@ void api_init(void) {
   }
 }
 
-bool api_handle_message(DictionaryIterator *iter) {
+bool api_handle_message(DictionaryIterator *iter, bool *changed) {
   Tuple *t = dict_find(iter, MESSAGE_KEY_API_INDEX);
   if (!t) {
     return false;
   }
   int i = t->value->int32;
   if (i < 0 || i >= API_ALL) {
+    *changed = false;
     return true;
   }
-  Api *a = &s_api[i];
+  Api *a = &s_api[i], old = *a;
   if ((t = dict_find(iter, MESSAGE_KEY_API_TYPE))) {
     a->type = t->value->int32;
   }
@@ -73,7 +74,11 @@ bool api_handle_message(DictionaryIterator *iter) {
       strncpy(texts[n].dst, t->value->cstring, texts[n].size - 1);  // the last byte stays 0
     }
   }
-  persist_write_data(PK_API + i, a, sizeof(Api));
+  // The same reading again (a resend after a lost reply): no flash write, no redraw.
+  *changed = memcmp(&old, a, sizeof(Api)) != 0;
+  if (*changed) {
+    persist_write_data(PK_API + i, a, sizeof(Api));
+  }
   return true;
 }
 

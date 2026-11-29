@@ -157,8 +157,9 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i);  // i: from api_index()
 // Its index for a complication, -1 for one that isn't either.
 int api_index(ComplicationId id);
 void api_init(void);
-// True when the message carried one.
-bool api_handle_message(DictionaryIterator *iter);
+// True when the message carried one; *changed then says whether it differs
+// from what the watch had.
+bool api_handle_message(DictionaryIterator *iter, bool *changed);
 
 int step_pct(void);  // today's steps toward the goal, in %
 
