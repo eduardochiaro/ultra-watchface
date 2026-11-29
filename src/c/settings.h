@@ -68,6 +68,12 @@ typedef struct {
   uint8_t lang;                    // the face's words: 0 the watch's language, else LANG_CODES (i18n.js) + 1; appended
   uint8_t week_start;              // days after Monday the week starts: 0 Monday, 6 Sunday; appended, 0 on older saves
   uint8_t join;                    // JOIN_* bits; appended, 0 on older saves
+  // The ring complication: along the top of the dial's ring, centered on 12. Its
+  // ComplicationId (0 none on older saves), and its place's text and zone, as a
+  // corner's: COMP_ZONE minutes, COMP_CALENDAR format or COMP_COUNTDOWN day. Appended.
+  uint8_t ring_slot;
+  int16_t ring_zone;
+  char ring_text[41];              // as long as a custom or plugin one's: up to half the ring
 } Settings;
 
 extern Settings g_settings;

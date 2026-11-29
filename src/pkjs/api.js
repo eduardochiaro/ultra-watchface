@@ -41,7 +41,7 @@ function buildMessage(api, i, data) {
   // Sizes: name[5] and text[41] in complications/api.c.
   var msg = { API_INDEX: i, API_TYPE: api.type, API_NAME: config.clean(fill(api.header, data), 4), API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '', API_COLOR: api.color || 0 };
   if (data == null) { return msg; }
-  msg.API_TEXT = config.clean(fill(api.text, data), 40);
+  msg.API_TEXT = config.cleanCut(fill(api.text, data), 40);
   if (api.type === 0) { return msg; }
   // Bar, gauge and sections: the text's first pattern, placed between min and max.
   var v = number(fill((/\{\{.*?\}\}/.exec(api.text) || [api.text])[0], data));
@@ -84,7 +84,7 @@ function refresh(api, i, skipSame) {
 // ponytail: one request per complication; share them per URL if many read the same endpoint.
 function start(slow) {
   var settings = config.savedSettings();
-  var places = config.CORNERS.concat(config.CENTERS);
+  var places = config.PLACES;
   timers.forEach(clearInterval);
   if (!slow) { sent = []; }
   run++;

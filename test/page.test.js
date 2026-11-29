@@ -9,8 +9,17 @@ var config = require('../src/pkjs/config');
 var msg = config.toMessage(config.withDefaults({ SLOT_TL: '4', SCHEME: 3, UNITS: 1 }));
 assert.deepStrictEqual(msg, { SLOT_TL: 4, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, CENTER_L: 10, CENTER_R: 12, CENTER_B: 6,
   SCHEME: 3, UNITS: 1, STEP_GOAL: 10000, SECONDS: 0, SWEEP: 0, SHAKE_HIDE: 0, SAVER: 0, SQUARE: 0, LANG: 0, WEEK_START: 0, JOIN: 0, BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, RING: 0, BAND_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0,
-  ZONE_TL: 0, ZONE_TR: 0, ZONE_BL: 0, ZONE_BR: 0, ZONE_T: 0, ZONE_L: 0, ZONE_R: 0, ZONE_B: 0,
-  TEXT_TL: '', TEXT_TR: '', TEXT_BL: '', TEXT_BR: '', TEXT_T: 'PB', TEXT_L: '', TEXT_R: '', TEXT_B: '' });
+  SLOT_RING: 0, ZONE_TL: 0, ZONE_TR: 0, ZONE_BL: 0, ZONE_BR: 0, ZONE_T: 0, ZONE_L: 0, ZONE_R: 0, ZONE_B: 0, ZONE_RING: 0,
+  TEXT_TL: '', TEXT_TR: '', TEXT_BL: '', TEXT_BR: '', TEXT_T: 'PB', TEXT_L: '', TEXT_R: '', TEXT_B: '', TEXT_RING: '' });
+// The ring complication: its text up to 24, its zone, date and countdown like a corner's; not sent to the Time and Time Round
+msg = config.toMessage(config.withDefaults({ SLOT_RING: 32, ZONE_RING: 'PST', TEXT_RING: 'x' }));
+assert.ok(msg.SLOT_RING === 32 && msg.ZONE_RING === -480 && msg.TEXT_RING === 'PST', 'ring time zone');
+assert.strictEqual(config.withDefaults({ TEXT_RING: 'abcdefghijklmnopqrstuvwxyz' }).TEXT_RING, 'abcdefghijklmnopqrstuvwxyz');
+assert.strictEqual(config.withDefaults({ TEXT_RING: 'Lunch with the whole team at the new place downtown' }).TEXT_RING, 'Lunch with the whole team at the new...', 'ring text: 40 at most, a cut one ending in ...');
+assert.strictEqual(config.cleanCut('ééééé', 6), 'é...', 'cut by bytes: an accent counts twice');
+msg = config.toMessage(config.withDefaults({ SLOT_RING: 6, DATE_RING: 3 }), 'basalt');
+assert.ok(!('SLOT_RING' in msg) && !('TEXT_RING' in msg) && !('ZONE_RING' in msg), 'no ring on basalt');
+assert.strictEqual(config.toMessage(config.withDefaults({ SLOT_RING: 6, DATE_RING: 3 }), 'diorite').ZONE_RING, 3, 'ring date format');
 // Time zone: the watch gets the offset, and the name as the text of a place showing it; an unknown zone is UTC
 msg = config.toMessage(config.withDefaults({ SLOT_TL: 32, ZONE_TL: 'PST', TEXT_TL: 'mine', CENTER_T: 32, ZONE_T: 'CST-CN', CENTER_B: 0, ZONE_B: 'IST', ZONE_L: 'nope' }));
 assert.deepStrictEqual([msg.ZONE_TL, msg.TEXT_TL, msg.ZONE_T, msg.TEXT_T, msg.ZONE_B, msg.TEXT_B, msg.ZONE_L], [-480, 'PST', 480, 'CST', 330, '', 0]);
@@ -38,7 +47,7 @@ assert.strictEqual(buildMessage({ type: 1, header: '', text: '{{results.data.poi
 assert.deepStrictEqual(buildMessage({ type: 1, header: 'X', text: '{{a}}', min: '0', max: '1' }, 1, null),
   { API_INDEX: 1, API_TYPE: 1, API_NAME: 'X', API_TEXT: '--', API_PCT: -1, API_MIN: '', API_MAX: '', API_COLOR: 0 }, 'no response');
 var long = buildMessage({ type: 0, header: '{{unit}}!', text: 'Living room {{results.data.points[1].value}} ppm, the sensor by the window' }, 0, { unit: 'kWh/d', results: data.results });
-assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 ppm, the sensor by the'], 'header pattern, 4 characters; text 40');
+assert.deepStrictEqual([long.API_NAME, long.API_TEXT], ['kWh/', 'Living room 12.35 ppm, the sensor by...'], 'header pattern, 4 characters; text 40, a cut one ending in ...');
 assert.strictEqual(buildMessage({ type: 0, header: '{{unit}}', text: '' }, 0, null).API_NAME, '--', 'header pattern, no response');
 
 assert.deepStrictEqual([config.withDefaults({ SLOT_TL: 55, CENTER_B: 55 }).SLOT_TL, config.withDefaults({ CENTER_B: 55 }).CENTER_B], [0, 0], 'the retired Next event: none');
@@ -79,6 +88,12 @@ assert.deepStrictEqual([pm.API_NAME, pm.API_TEXT], ['9:05', '9:05 Stand-up --'],
 pm = pluginMessage(tpl, 0, event(later), i18n_FACE().en);
 assert.deepStrictEqual([pm.API_NAME, pm.API_TEXT.slice(0, 8)], ['9:05', i18n_FACE().en.days[later.getDay()] + ' 9:05'], 'another day: its weekday, not in the header');
 assert.strictEqual(pluginMessage(tpl, 0, null).API_NAME, '--', 'header pattern, no reading yet');
+// The calendar's starts_at has a short text too ("09:05"): :date and :time read its timestamp
+var cal = event(later);
+cal.instances[0].properties.starts_at.shortText = { text: '09:05' };
+pm = pluginMessage({ property: 'name', index: 0, type: 0, header: '{{starts_at:time}}', text: '{{starts_at:date}} - {{ starts_at:time }} {{name}} {{starts_at}}', min: '', max: '' }, 0, cal, i18n_FACE().en);
+assert.deepStrictEqual([pm.API_NAME, pm.API_TEXT], ['9:05', i18n_FACE().en.days[later.getDay()] + ' ' + later.getDate() + ' - 9:05 Stand-up 09:05'], ':date and :time; plain, its short text');
+assert.strictEqual(config.pluginFill('{{name:date}}', { name: { shortText: { text: 'X' } } }, i18n_FACE().en), 'X', 'no timestamp: :date ignored');
 assert.strictEqual(pluginMessage({ property: 'name', index: 0, type: 0, header: 'NEXT EVT', text: '', min: '', max: '' }, 0, null).API_NAME, 'NEXT ', 'fixed header: 5 characters');
 // The settings page's peek: the source's first update, its subscription ended, even
 // when it answers before subscribeToSource returns
@@ -359,6 +374,10 @@ assert.ok(els.plugins.innerHTML.indexOf('>Old (not installed)</option>') > 0, 'a
 assert.ok(els.plugins.innerHTML.indexOf('<summary data-edit="Edit">weather / location · Text</summary>') > 0, 'a card is named by its source');
 assert.strictEqual(els.plugins.innerHTML.indexOf('data-pfield="index"'), -1, 'one item per source: no Which one');
 assert.ok(els.plugins.innerHTML.indexOf('<button type="button" class="tag" draggable="true" data-pattern="{{wind_speed}}">wind speed</button>') > 0, 'a tag per reading, carrying its pattern');
+load({ settings: { PLUGINS: [{ uuid: 'c', name: 'Calendar', category: 'calendar', item: 'event', property: 'name', type: 0 }] },
+  plugins: [{ uuid: 'c', name: 'Calendar', sources: [{ category: 'calendar', item: 'event', multiple: true, properties: { name: ['shortText'], starts_at: ['shortText', 'timestamp'] } }] }], platform: 'emery' });
+assert.ok(['{{starts_at}}">starts at<', '{{starts_at:date}}">starts at · Date<', '{{starts_at:time}}">starts at · Time<'].every(function (t) { return els.plugins.innerHTML.indexOf(t) > 0; }) &&
+  els.plugins.innerHTML.indexOf('{{name:date}}') < 0, 'a timestamp reading: its date and time tags too');
 assert.strictEqual(els['no-plugins'].hidden, true, 'plugins installed: no note');
 
 var condition = require('../src/pkjs/weather').condition;
@@ -602,6 +621,29 @@ load({ settings: { SLOT_TL: 27 }, weather: { AQI: 75 }, platform: 'gabbro' });
 assert.ok(screen().indexOf('>AQI 75</text>') > 0 && screen().indexOf('stroke="#aa0000"') > 0, 'gabbro gauge corner: the value leads the arc');
 assert.ok(svg.indexOf('>75</text>') > 0 && svg.indexOf('>KCAL</text>') > 0 && svg.split(ctx.ICONS.flame).length - 1 === 2, 'gauge and calories subdials');
 assert.ok(svg.indexOf('stroke="#aa0000"') > 0 && svg.indexOf('>AQI</text>') > 0, 'every band color on the gauge, its caption in the subdial');
+
+// The ring complication: drawn over the dial, the numerals under it left out; none on the Time
+load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there' }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('>Hello there</text>') > 0 && svg.indexOf('>12</text>') < 0 && svg.indexOf('>3</text>') > 0, 'ring text, the 12 under it gone');
+assert.ok(els['ring-sum'].textContent === 'Default' && els['ring-comp-sum'].textContent === 'Text' && !els['ring-comp-row'].hidden, 'ring complication row in Face');
+load({ settings: { SLOT_RING: 1, RING: 2 }, platform: 'diorite' });
+svg = screen();
+assert.ok(svg.indexOf(ctx.ICONS.runner) > 0 && svg.indexOf('>00</text>') < 0 && svg.indexOf('>15</text>') > 0, 'ring bar on the sport band, lite');
+load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there', RING: 2 }, platform: 'gabbro' });
+assert.ok(/fill="#000000">Hello there<\/text>/.test(screen()), 'on the sport band: its white stays, the text in its ink');
+load({ settings: { SLOT_RING: 58, RING: 2 }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf(ctx.ICONS.quiet_fill) < 0 && svg.indexOf(ctx.ICONS.quiet + '" transform') > 0 && svg.indexOf('fill="#AA55FF"') < 0, 'on a band: the icon in its ink, no fill');
+var longPlace = 'Llanfairpwllgwyngyll on the island of Anglesey in Wales';
+load({ settings: { SLOT_RING: 36 }, weather: { LOCATION: longPlace }, platform: 'diorite' });
+svg = screen();
+assert.ok(/>Llanfair[^<]*\.\.\.<\/text>/.test(svg) && svg.indexOf(longPlace) < 0, 'ring: a long text cut short with ...');
+load({ settings: { SLOT_TL: 36 }, weather: { LOCATION: longPlace }, platform: 'emery' });
+assert.ok(screen().indexOf('>' + longPlace + '</text>') > 0, 'corner: still shrunk, not cut');
+load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there' }, platform: 'basalt' });
+assert.ok(screen().indexOf('>Hello there</text>') < 0 && screen().indexOf('>12</text>') > 0 && els['ring-comp-row'].hidden, 'no ring on the Time');
+console.log('ok ring');
 
 // Languages. The face's words: lang.c's WORDS is FACE, language by language, field by field, in font glyphs only
 var i18n = require('../src/pkjs/i18n'), fs = require('fs');

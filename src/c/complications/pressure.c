@@ -39,17 +39,18 @@ static const char *unit(void) {
 }
 
 // No gauge: a corner is too short for the scale's ends. The value along the
-// arc, the unit for an icon; gabbro: one line, "1013 hPa".
+// arc, the unit for an icon; along a slot: one line, "1013 hPa".
 void comp_pressure_draw(GContext *ctx, const Slot *s) {
   char min[8], max[8], now[12];
   pressure_range(min, max, now);
-#if defined(PBL_PLATFORM_GABBRO)
-  char buf[20];
-  snprintf(buf, sizeof(buf), "%s %s", now, unit());
-  text_draw_along(ctx, buf, slot_mid(s, 0), s->center, comp_fit(ctx, buf, COMP_TEXT + 2, slot_len(s)), GColorWhite);
-#else
+  if (SLOT_ALONG(s)) {
+    char buf[20];
+    snprintf(buf, sizeof(buf), "%s %s", now, unit());
+    int size = comp_fit_text(ctx, s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
+    text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
+    return;
+  }
   comp_icon_text(ctx, s, unit(), GColorPictonBlue, now);
-#endif
 }
 
 // The unit above the value; the ends are too long for the ring's gap.

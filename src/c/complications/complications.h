@@ -96,10 +96,11 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t);
 #if defined(PBL_PLATFORM_GABBRO)
 #define COMP_TEXT   11   // cap height of value labels
 #define COMP_ICON   12   // icon size
+#define COMP_THUMB  14   // radial offset of the label beside the arc; gabbro's corners have none (along)
 #elif defined(PBL_PLATFORM_EMERY)
 #define COMP_TEXT   8
 #define COMP_ICON   18
-#define COMP_THUMB  14   // radial offset of the label beside the arc; gabbro has none
+#define COMP_THUMB  14   // radial offset of the label beside the arc
 #else                    // lite: no corners
 #define COMP_TEXT   7
 #define COMP_ICON   13
@@ -254,19 +255,22 @@ void center_api_draw(GContext *ctx, GPoint c, int i);  // i: from api_index()
 // `size`, or the largest below it at which `txt` fits `width` px.
 int comp_fit(GContext *ctx, const char *txt, int size, int width);
 int comp_clip(GContext *ctx, char *txt, int size, int min, int width);
+// comp_fit() for a text on *s, copied into `buf` (`n` bytes): on the ring, no
+// smaller than COMP_TEXT (or `size`, if smaller), its end cut to "..." past that.
+int comp_fit_text(GContext *ctx, const Slot *s, char *buf, size_t n, const char *txt, int size, int width);
 // Text centered on c, `size` at most, shrunk to fit `width`.
 void center_fit_text(GContext *ctx, const char *txt, GPoint c, int size, int width, GColor color);
 
 // Corner layout: the slot is the whole complication. Gauges put a label at
 // both ends, bars one on the left; labels eat into the arc, not past it.
-// Icons sit outside the arc, toward the corner; on gabbro they lead the bar,
-// "ICON 30% BAR". An `icon` may also be a short name (API complications),
-// drawn as text.
+// Icons sit outside the arc, toward the corner; along a slot (s->along: gabbro,
+// the ring) they lead the bar, "ICON 30% BAR". An `icon` may also be a short
+// name (API complications), drawn as text.
 void comp_fill_gauge(GContext *ctx, const Slot *s, int pct, GColor fill, GColor track,
                      const char *label, const char *icon);  // icon NULL: none
 // Range gauge (temp, API gauge): min and max at the ends, a thumb at pct, the
 // value by the arc's middle, where an icon would be, shrunk to fit the slot.
-// pct < 0: unknown, a bare track. Gabbro: no gauge, only the value on the arc's middle.
+// pct < 0: unknown, a bare track. Along: the value leads, then min, the gauge and max.
 // `fill` is the arc's color: `n` GColor8 argb shades spread evenly, min to max.
 void comp_range_draw(GContext *ctx, const Slot *s, int pct, const char *min, const char *max,
                      const char *value, const uint8_t *fill, int n);
@@ -289,7 +293,7 @@ void comp_band_gauge_draw(GContext *ctx, const Slot *s, int v, const Band *bands
 void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, int top, const char *caption);
 // No bar: an icon and a text (heart, elevation, wind).
 void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *txt);
-// For a short text: gabbro, "ICON ON" centered along the arc; elsewhere the icon
+// For a short text: along, "ICON ON" centered on the arc; elsewhere the icon
 // in the corner, the text on the arc on its ray from the center. The icon is
 // over `fill` (a glyph of its insides, NULL: none) in `fill_color`.
 void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *fill, GColor fill_color, const char *txt);
@@ -297,5 +301,5 @@ void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor 
 void comp_end_label(GContext *ctx, Slot *s, int end, const char *txt);
 // The same at any size and color.
 void comp_label(GContext *ctx, Slot *s, int end, const char *txt, int size, GColor color);
-// Gabbro trims the left end of *s for the icon; call it before the label.
+// Along, it trims the left end of *s for the icon; call it before the label.
 void comp_icon(GContext *ctx, Slot *s, const char *icon, GColor color);

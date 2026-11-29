@@ -73,7 +73,8 @@ Pebble.addEventListener('webviewclosed', function(e) {
   }
   localStorage.setItem(config.SETTINGS_KEY, JSON.stringify(settings));
   scheduleWeather();
-  send(config.toMessage(settings), function() {
+  var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
+  send(config.toMessage(settings, watch && watch.platform), function() {
     getWeather();
     api.start();
     plugin.start(true);

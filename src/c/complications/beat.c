@@ -8,16 +8,16 @@ static int beats(void) {
 }
 
 // No bar: ".042" curved along the arc's middle, a big @ toward the corner
-// (gabbro: leading the text).
+// (along a slot: leading the text).
 void comp_beat_draw(GContext *ctx, const Slot *s) {
   char buf[8];
   snprintf(buf, sizeof(buf), ".%03d", beats());
-#if defined(PBL_PLATFORM_GABBRO)
-  comp_icon_text(ctx, s, "@", GColorRed, buf);
-#else
+  if (SLOT_ALONG(s)) {
+    comp_icon_text(ctx, s, "@", GColorRed, buf);
+    return;
+  }
   text_draw_along(ctx, buf, slot_mid(s, 0), s->center, COMP_TEXT + 2, GColorWhite);
   text_draw(ctx, "@", slot_corner(s, COMP_GAP + COMP_ICON / 2), COMP_ICON - 4, GColorRed);
-#endif
 }
 
 // No ring: the beats, a small @ under them.

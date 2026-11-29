@@ -92,6 +92,8 @@ What Ultra fetches itself could be offered to other faces:
   complication, `API_INDEX` past the API ones; `complications/api.c` keeps and draws both.
   Readings as text: shortText, else number + unit, ON/OFF, a timestamp as "9:30" today or
   "TUE 9:30" (time alone in a header), else longText. Bitmaps and series are left out.
+  A reading with a timestamp also gives `{{name:date}}` ("TUE 10") and `{{name:time}}` ("9:30"),
+  read from the timestamp even where a shortText comes with it (the calendar's `starts_at` is "09:30" + timestamp).
 - The Next event complication (55) is retired: it was this, for `calendar/event`, with a ring and
   its own all-day and ended-event rules. Saved faces showing it go to None.
 

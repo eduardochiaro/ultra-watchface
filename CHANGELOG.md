@@ -6,11 +6,14 @@
 - **Permissions:** Ultra now tells the new Pebble app what it uses: the internet (only the weather, air quality and place-name services), your location, health and calendar, each with the reason. The app asks you once.
 - **Sections:** a fourth type beside Text, Bar and Gauge, for custom and plugin complications: six steps lit up to the value, like the AQI, with the header and the value beside them. Corners and subdials.
 - **Colors:** each custom and plugin complication gets a Color: any of the watch's 64 colors for its bar, gauge, sections or header, or Accent, the default, which follows the color scheme. A picked color stays the same in every scheme.
+- **Date and time tags:** a reading that is a moment, like a calendar event's start, gets two more tags: its day ("TUE 10") and its time ("10:00"), so `{{starts_at:date}} - {{starts_at:time}} {{name}}` shows "TUE 10 - 10:00 Standup". The plain tag shows what the plugin gives, the time alone for the calendar.
 - **Min and max from a reading:** a plugin complication's Min and Max take a `{{property}}` too, so a bar or gauge can run between two readings. They now sit right under the Reading, before the tags.
-- **Longer text:** the Text of custom and plugin complications holds up to 40 characters, up from 20, so a whole event title fits.
+- **Longer text:** the Text of custom and plugin complications holds up to 40 characters, up from 20, so a whole event title fits. One longer than that ends in "..." instead of just stopping.
 - **No header:** a subdial with an empty Header centers its value, instead of leaving the header's space blank.
 - **Joined corners:** a custom or plugin Text complication in joined corners uses the whole joined arc, centered on it.
 - **Settings:** placeholder text in empty fields is dimmer, so it no longer reads like a value.
+- **Ring complication:** a new place for a complication, along the top of the dial's ring, centered on 12. Pick it under Settings → Ring complication, from the same list as the corners, custom and plugin ones too. Text takes only the room it needs, up to half the ring, and one too long for it is cut short with "..."; your own Text there holds 40 characters; a bar or gauge takes a third. Icons and values lead the bar on one curved line, as in the Round 2's corners. The ring under it steps aside: the numerals there go on Default and Roman, the ticks on Minimal, and on Sport, Chronograph, Tachymeter and Compass the band keeps its color while its ticks and numerals go, the complication's text and icons in black or white to read on it. On the Pebble Time 2, Round 2, Pebble 2 and Pebble 2 Duo; the Pebble Time and Time Round have no memory to spare for it.
+- **Fixed:** settings with every corner's and subdial's text full could be too long for the watch to take in.
 
 ## 2.4.0
 

@@ -13,7 +13,7 @@ var WEATHER_IDS = [2, 4, 7, 10, 11, 12, 13, 23, 25, 27, 28, 39, 40, 44, 46, 47, 
 // Is one of these complications in a corner or a subdial?
 function shown(ids) {
   var s = savedSettings();
-  return config.CORNERS.concat(config.CENTERS).some(function(p) { return ids.indexOf(s[p.key]) >= 0; });
+  return config.PLACES.some(function(p) { return ids.indexOf(s[p.key]) >= 0; });
 }
 
 function buildUrl(lat, lon, imperial) {

@@ -6,6 +6,13 @@
 #define LITE
 #endif
 
+// The ring complication, along the top of the dial's ring. Not on the Pebble Time
+// and Time Round: 64KB and color, fctx's antialiasing buffer (a byte a pixel)
+// needs the heap the corner complications' code would take.
+#if !defined(PBL_PLATFORM_BASALT) && !defined(PBL_PLATFORM_CHALK)
+#define RING_COMP
+#endif
+
 // Drawing kit shared by the dial and every complication.
 //
 // A Slot is an arc on a circle around `center`. Angles are Pebble TRIG angles
@@ -20,7 +27,19 @@ typedef struct {
   // Its corner's own arc: what sits by the middle goes by its middle. The same
   // as a0, a1 unless corners are joined, where the bar runs on past it.
   int32_t c0, c1;
+  // One line along the arc, no room beside it: icons and values lead the bar,
+  // "ICON 30% BAR". Gabbro's corners and the ring complication. Read it with
+  // SLOT_ALONG: only emery has slots of both kinds.
+  bool along;
+  // The ring complication's: a long text is cut short with "..." rather than
+  // shrunk past COMP_TEXT (comp_fit_text).
+  bool ring;
 } Slot;
+#if defined(PBL_PLATFORM_EMERY)
+#define SLOT_ALONG(s) ((s)->along)
+#else
+#define SLOT_ALONG(s) true  // the rest drop the other layout's code
+#endif
 
 void draw_init(GSize screen);  // loads the vector font
 void draw_deinit(void);
@@ -69,6 +88,8 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color);
 void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w, GColor color);
 // Polygon on that ray: each point is (px out along it, px across it).
 void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, GColor color);
+// The ring's band between `r` px out and `thickness` px in, from TRIG angle a0 to a1 (a0 < a1).
+void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int32_t a1, GColor color);
 // `r` is the fill's radius, `edge` the px of `ring` around it.
 void slot_dot(GContext *ctx, const Slot *s, int pct, int r, int edge, GColor fill, GColor ring);
 
@@ -123,6 +144,13 @@ void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int
                    GColor color);
 int text_width(GContext *ctx, const char *txt, int size);
 
+// Until draw_measure_end(), text and slot shapes draw nothing: they only note how
+// far either side of 12 o'clock around `c` they would reach. The end returns that,
+// a TRIG angle, and whether an arc was among them (a bar or gauge, not just text).
+// ponytail: the shapes corners draw only; disc, moon, rect and ray ones still draw.
+void draw_measure_begin(GPoint c);
+int32_t draw_measure_end(bool *arc);
+
 // Maps a color from the black scheme (what all drawing code is written in) to
 // the active scheme. The draw helpers apply it; direct graphics_* calls must too.
 // On a light background grays are inverted and bright yellow is darkened.
@@ -136,5 +164,12 @@ bool theme_light(void);
 GColor fixed(GColor c);
 // White or black, whichever reads on `fill` once both are themed.
 GColor ink_on(GColor fill);
+// Until theme_on(GColorClear), drawing is on `fill` (a ring's band): theme()
+// makes black that fill and the other grays its ink_on(), and anything else
+// that would come out the fill's own color the ink too. Text and icons are all
+// in the ink: no colored icons on a band.
+void theme_on(GColor fill);
+// Whether theme_on() is on: an icon's fill glyph is left out.
+bool theme_is_on(void);
 
 int32_t clamp_i32(int32_t v, int32_t lo, int32_t hi);

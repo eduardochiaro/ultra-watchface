@@ -14,6 +14,18 @@ static uint32_t s_paths;    // where the outlines start in the resource
 static uint8_t *s_glyph;    // the largest outline's size
 static GSize s_screen;
 
+// draw_measure_begin(): on, around s_measure_c, reaching s_reach either side
+// of 12 o'clock so far, an arc among what was measured or not.
+// No ring complication: never, its checks compiled out.
+#if defined(RING_COMP)
+static bool s_measuring;
+#else
+#define s_measuring false
+#endif
+static bool s_measured_arc;
+static GPoint s_measure_c;
+static int32_t s_reach;
+
 // draw_zoom()
 static int s_zoom = 100;
 static GPoint s_pivot;
@@ -85,7 +97,41 @@ GColor fixed(GColor c) {
   return c;
 }
 
+// theme_on(): on, the fill and its ink, both themed.
+static bool s_on;
+static GColor s_on_fill, s_on_ink;
+
+void theme_on(GColor fill) {
+  s_on = false;
+  if (fill.argb != GColorClear.argb) {
+    s_on_fill = theme(fill);
+    s_on_ink = theme(ink_on(fill));
+    s_on = true;
+  }
+}
+
+bool theme_is_on(void) {
+  return s_on;
+}
+
+// A text's color: on a band, its ink whatever it is.
+static GColor text_color(GColor c) {
+  return s_on ? s_on_ink : theme(c);
+}
+
+static GColor scheme_color(GColor c);
+
 GColor theme(GColor c) {
+  bool gray = c.a != 2 && c.r == c.g && c.g == c.b;
+  if (s_on && gray) {
+    return c.r ? s_on_ink : s_on_fill;
+  }
+  c = scheme_color(c);
+  return s_on && gcolor_equal(c, s_on_fill) ? s_on_ink : c;
+}
+
+// theme() without theme_on().
+static GColor scheme_color(GColor c) {
   if (c.a == 2) { c.a = 3; return c; }  // fixed()
   bool gray = c.r == c.g && c.g == c.b;
   bool bright = c.r >= 2 || c.g >= 2 || c.b >= 2;  // fills vs tracks
@@ -132,6 +178,40 @@ GPoint slot_point(const Slot *s, int pct, int dr) {
 
 GPoint slot_mid(const Slot *s, int dr) {
   return polar(s->center, (s->c0 + s->c1) / 2, s->radius + dr);
+}
+
+static int isqrt(int n);
+
+#if defined(RING_COMP)
+void draw_measure_begin(GPoint c) {
+  s_measuring = true;
+  s_measure_c = c;
+  s_reach = 0;
+  s_measured_arc = false;
+}
+
+int32_t draw_measure_end(bool *arc) {
+  s_measuring = false;
+  *arc = s_measured_arc;
+  return s_reach;
+}
+#endif
+
+// What runs from TRIG angle a0 to a1 (a0 <= a1, less than a turn) reaches either side of 12.
+static inline void measure_span(int32_t a0, int32_t a1) {
+  int32_t ends[2] = { a0, a1 };
+  for (int i = 0; i < 2; i++) {
+    int32_t a = ((ends[i] % TRIG_MAX_ANGLE) + TRIG_MAX_ANGLE + TRIG_MAX_ANGLE / 2) % TRIG_MAX_ANGLE - TRIG_MAX_ANGLE / 2;
+    a = a < 0 ? -a : a;
+    s_reach = a > s_reach ? a : s_reach;
+  }
+}
+
+// Something `half` px either side of p, across the ray to it.
+static inline void measure_point(GPoint p, int half) {
+  int dx = p.x - s_measure_c.x, dy = p.y - s_measure_c.y, r = isqrt(dx * dx + dy * dy);
+  int32_t a = atan2_lookup(dx, -dy), h = r ? half * PX_ANGLE / r : 0;
+  measure_span(a - h, a + h);
 }
 
 // px -> angle on this slot's circle.
@@ -269,11 +349,41 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color) {
   fctx_deinit_context(&f);
 }
 
+// The outer edge in 7.5° chords, the inner one back.
+void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int32_t a1, GColor color) {
+  FPoint o = FPointI(c.x, c.y);
+  int n = 1 + (a1 - a0) * 48 / TRIG_MAX_ANGLE;
+  FContext f;
+  fctx_init_context(&f, ctx);
+  fctx_set_fill_color(&f, theme(color));
+  fctx_begin_fill(&f);
+  for (int i = 0; i <= n; i++) {
+    FPoint p = ring_fpoint(o, a0 + (a1 - a0) * i / n, INT_TO_FIXED(r));
+    if (i) {
+      fctx_line_to(&f, p);
+    } else {
+      fctx_move_to(&f, p);
+    }
+  }
+  for (int i = n; i >= 0; i--) {
+    fctx_line_to(&f, ring_fpoint(o, a0 + (a1 - a0) * i / n, INT_TO_FIXED(r - thickness)));
+  }
+  fctx_close_path(&f);
+  fctx_end_fill(&f);
+  fctx_deinit_context(&f);
+}
+
 // Arc with half-circle caps, one antialiased fctx path: outer edge, cap at b,
 // inner edge back, cap at a. Edges are ~4px chords. from/to in either order.
 void slot_arc(GContext *ctx, const Slot *s, int from_pct, int to_pct, GColor color) {
   int32_t a = slot_angle(s, from_pct), b = slot_angle(s, to_pct);
   if (a > b) { int32_t t = a; a = b; b = t; }
+  if (s_measuring) {
+    int32_t cap = px_angle(s, s->thickness / 2);
+    s_measured_arc = true;
+    measure_span(a - cap, b + cap);
+    return;
+  }
   FPoint c = FPointI(s->center.x, s->center.y);
   fixed_t r = INT_TO_FIXED(s->radius), h = INT_TO_FIXED(s->thickness) / 2;
   int n = 1 + (b - a) * (s->radius + s->thickness) * 3 / (TRIG_MAX_ANGLE * 2);  // 2πR/4
@@ -307,6 +417,11 @@ void slot_arc(GContext *ctx, const Slot *s, int from_pct, int to_pct, GColor col
 void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GColor color) {
   int32_t a = slot_angle(s, from_pct), b = slot_angle(s, to_pct);
   if (a > b) { int32_t t = a; a = b; b = t; }
+  if (s_measuring) {
+    s_measured_arc = true;
+    measure_span(a, b);
+    return;
+  }
   int outer = s->radius + s->thickness / 2, inner = outer - s->thickness;
   int32_t io = r * PX_ANGLE / outer, ii = r * PX_ANGLE / inner;
   GPoint c = s->center;
@@ -457,6 +572,10 @@ void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, 
 
 // fctx, not graphics_fill_circle: that one snaps to a pixel, off the arc's centerline.
 void slot_dot(GContext *ctx, const Slot *s, int pct, int r, int edge, GColor fill, GColor ring) {
+  if (s_measuring) {
+    measure_point(slot_point(s, pct, 0), r + edge);
+    return;
+  }
   FPoint p = fpolar(s->center, slot_angle(s, pct), s->radius), o = FPointI(s_pivot.x, s_pivot.y);
   p = FPoint(o.x + zoom(p.x - o.x), o.y + zoom(p.y - o.y));
   FContext f;
@@ -528,13 +647,17 @@ void text_draw(GContext *ctx, const char *txt, GPoint c, int size, GColor color)
   }
   c = zoom_point(c);
   size = zoom(size);
+  if (s_measuring) {
+    measure_point(c, text_width(ctx, txt, size) / 2);
+    return;
+  }
   FContext f;
   fctx_init_context(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
   c = clamp_to_screen(c, FIXED_TO_INT(fctx_string_width(&f, txt, s_font)) / 2, size / 2 + 1);
   fctx_set_rotation(&f, 0);
   fctx_set_offset(&f, FPointI(c.x, c.y));
-  fctx_set_fill_color(&f, theme(color));
+  fctx_set_fill_color(&f, text_color(color));
   fctx_begin_fill(&f);
   draw_string(&f, txt);
   fctx_end_fill(&f);
@@ -556,11 +679,16 @@ void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int
   if (!s_glyph || r == 0) {
     return;
   }
+  if (s_measuring) {
+    int32_t h = text_width(ctx, txt, size) / 2 * PX_ANGLE / r;
+    measure_span(a - h, a + h);
+    return;
+  }
   bool top = cos_lookup(a) >= 0;
   FContext f;
   fctx_init_context(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
-  fctx_set_fill_color(&f, theme(color));
+  fctx_set_fill_color(&f, text_color(color));
   fixed_t x = -fctx_string_width(&f, txt, s_font) / 2;  // arc offset of the next glyph
   for (const char *p = txt; *p;) {
     char ch[5];

@@ -156,12 +156,10 @@ static int icon_size(const char *icon) {
   return (uint8_t)icon[0] == 0xEE ? COMP_ICON : COMP_TEXT;
 }
 
-#if defined(PBL_PLATFORM_GABBRO)
-// Px between it and the label it leads (gabbro): a name needs a word space.
+// Px between it and the label it leads (along): a name needs a word space.
 static int icon_gap(const char *icon) {
   return icon_size(icon) == COMP_ICON ? COMP_GAP : 2 * COMP_GAP;
 }
-#endif
 
 int comp_fit(GContext *ctx, const char *txt, int size, int width) {
   int w = text_width(ctx, txt, size);  // grows with size
@@ -182,6 +180,16 @@ int comp_clip(GContext *ctx, char *txt, int size, int min, int width) {
   return fit < min ? min : fit;
 }
 
+int comp_fit_text(GContext *ctx, const Slot *s, char *buf, size_t n, const char *txt, int size, int width) {
+  if (buf != txt) {  // it may be its own buffer
+    snprintf(buf, n, "%s", txt);
+  }
+  if (!s->ring) {
+    return comp_fit(ctx, buf, size, width);
+  }
+  return comp_clip(ctx, buf, size, size < COMP_TEXT ? size : COMP_TEXT, width);
+}
+
 // comp_end_label at any size and color.
 void comp_label(GContext *ctx, Slot *s, int end, const char *txt, int size, GColor color) {
   int w = text_width(ctx, txt, size);
@@ -199,7 +207,9 @@ void comp_fill_gauge(GContext *ctx, const Slot *s, int pct, GColor fill, GColor 
   if (icon) {
     comp_icon(ctx, &b, icon, fill);
   }
-  comp_label(ctx, &b, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&b) / 2), GColorWhite);
+  char buf[64];
+  int size = comp_fit_text(ctx, &b, buf, sizeof(buf), label, COMP_TEXT, slot_len(&b) / 2);
+  comp_label(ctx, &b, left, buf, size, GColorWhite);
   slot_arc(ctx, &b, 0, 100, track);
   if (pct > 0) {
     slot_arc(ctx, &b, left, left ? 100 - pct : pct, fill);
@@ -225,20 +235,23 @@ static void shaded_arc(GContext *ctx, const Slot *s, bool flip, int pct, const u
 void comp_range_draw(GContext *ctx, const Slot *slot, int pct, const char *min, const char *max,
                      const char *value, const uint8_t *fill, int n) {
   Slot b = *slot, *s = &b;
-#if defined(PBL_PLATFORM_GABBRO)
-  // No room beside the arc: the value leads, like comp_band_gauge_draw's, then min, the gauge
-  // and max, those two dimmer.
-  int left = slot_left_end(s);
-  comp_label(ctx, s, left, value, comp_fit(ctx, value, COMP_TEXT, slot_len(s) / 2), GColorWhite);
-  if (pct < 0) {
-    slot_arc(ctx, s, 0, 100, COMP_TRACK);
+  if (SLOT_ALONG(s)) {
+    // No room beside the arc: the value leads, like comp_band_gauge_draw's, then min, the gauge
+    // and max, those two dimmer.
+    int left = slot_left_end(s);
+    char buf[64];
+    int size = comp_fit_text(ctx, s, buf, sizeof(buf), value, COMP_TEXT, slot_len(s) / 2);
+    comp_label(ctx, s, left, buf, size, GColorWhite);
+    if (pct < 0) {
+      slot_arc(ctx, s, 0, 100, COMP_TRACK);
+      return;
+    }
+    comp_label(ctx, s, left, min, COMP_TEXT, GColorLightGray);
+    comp_label(ctx, s, 100 - left, max, COMP_TEXT, GColorLightGray);
+    shaded_arc(ctx, s, left, 100, fill, n);
+    slot_dot(ctx, s, left ? 100 - pct : pct, s->thickness / 2, 2, GColorWhite, GColorBlack);
     return;
   }
-  comp_label(ctx, s, left, min, COMP_TEXT, GColorLightGray);
-  comp_label(ctx, s, 100 - left, max, COMP_TEXT, GColorLightGray);
-  shaded_arc(ctx, s, left, 100, fill, n);
-  slot_dot(ctx, s, left ? 100 - pct : pct, s->thickness / 2, 2, GColorWhite, GColorBlack);
-#else
   int size = comp_fit(ctx, value, COMP_TEXT + 2, slot_len(slot));
   if (pct < 0) {
     slot_arc(ctx, s, 0, 100, COMP_TRACK);
@@ -251,7 +264,6 @@ void comp_range_draw(GContext *ctx, const Slot *slot, int pct, const char *min, 
   }
   // Centered, not on the thumb: near min/max it would run off the arc end.
   text_draw_along(ctx, value, slot_mid(s, COMP_THUMB), s->center, size, GColorWhite);
-#endif
 }
 
 void center_range_draw(GContext *ctx, GPoint c, int pct, const char *min, const char *max,
@@ -316,15 +328,17 @@ void comp_band_draw(GContext *ctx, const Slot *slot, int v, const Band *bands, c
   }
   Slot s = *slot;
   int left = slot_left_end(&s);
-#if defined(PBL_PLATFORM_GABBRO)
   char label[48];
-  snprintf(label, sizeof(label), "%s%s%s", caption, caption[0] ? " " : "", text);
-#else
-  const char *label = caption;
-  text_draw_along(ctx, text, slot_mid(slot, COMP_THUMB), slot->center, comp_fit(ctx, text, COMP_TEXT + 2, slot_len(&s)), GColorWhite);
-#endif
+  if (SLOT_ALONG(&s)) {
+    snprintf(label, sizeof(label), "%s%s%s", caption, caption[0] ? " " : "", text);
+  } else {
+    snprintf(label, sizeof(label), "%s", caption);
+    text_draw_along(ctx, text, slot_mid(slot, COMP_THUMB), slot->center, comp_fit(ctx, text, COMP_TEXT + 2, slot_len(&s)), GColorWhite);
+  }
   if (label[0]) {  // none (an API one with no header): the sections take it all
-    comp_label(ctx, &s, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
+    char buf[sizeof(label)];
+    int size = comp_fit_text(ctx, &s, buf, sizeof(buf), label, COMP_TEXT, slot_len(&s) / 2);
+    comp_label(ctx, &s, left, buf, size, GColorWhite);
   }
   uint8_t argb[BANDS_MAX];
   int n = band_colors(v, bands, argb);
@@ -373,13 +387,13 @@ void comp_band_gauge_draw(GContext *ctx, const Slot *slot, int v, const Band *ba
   }
   Slot s = *slot;
   int left = slot_left_end(&s);
-#if defined(PBL_PLATFORM_GABBRO)
-  char label[16];
-  snprintf(label, sizeof(label), "%s %s", caption, value);
-#else
-  const char *label = caption;
-  text_draw_along(ctx, value, slot_mid(slot, COMP_THUMB), slot->center, COMP_TEXT + 2, GColorWhite);
-#endif
+  char label[24];
+  if (SLOT_ALONG(&s)) {
+    snprintf(label, sizeof(label), "%s %s", caption, value);
+  } else {
+    snprintf(label, sizeof(label), "%s", caption);
+    text_draw_along(ctx, value, slot_mid(slot, COMP_THUMB), slot->center, COMP_TEXT + 2, GColorWhite);
+  }
   comp_label(ctx, &s, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
   if (pct < 0) {
     slot_arc(ctx, &s, 0, 100, COMP_TRACK);
@@ -401,33 +415,36 @@ void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, i
 }
 
 // No bar: the text curved along the arc's middle, the icon toward the corner.
-// Gabbro: "ICON 72 BPM" centered on the arc. A long text shrinks to fit the slot.
+// Along: "ICON 72 BPM" centered on the arc. A long text shrinks to fit the slot.
 void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *txt) {
-#if defined(PBL_PLATFORM_GABBRO)
-  comp_icon_fill_text(ctx, s, icon, color, NULL, color, txt);
-#else
+  if (SLOT_ALONG(s)) {
+    comp_icon_fill_text(ctx, s, icon, color, NULL, color, txt);
+    return;
+  }
   Slot b = *s;
   text_draw_along(ctx, txt, slot_mid(s, 0), s->center, comp_fit(ctx, txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
   comp_icon(ctx, &b, icon, color);
-#endif
 }
 
 void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *fill, GColor fill_color, const char *txt) {
   int isize = icon_size(icon);
-#if defined(PBL_PLATFORM_GABBRO)
-  Slot b = *s;
-  int left = slot_left_end(&b), w = text_width(ctx, icon, isize);
-  int lead = w + icon_gap(icon);
-  int size = comp_fit(ctx, txt, COMP_TEXT, slot_len(&b) - lead);
-  slot_trim(&b, left, (slot_len(&b) - lead - text_width(ctx, txt, size)) / 2);
-  GPoint at = slot_past(&b, left, -w / 2);
-  if (fill) {
-    text_draw_along(ctx, fill, at, b.center, isize, fill_color);
+  if (SLOT_ALONG(s)) {
+    Slot b = *s;
+    int left = slot_left_end(&b), w = text_width(ctx, icon, isize);
+    int lead = w + icon_gap(icon);
+    char buf[64];
+    int size = comp_fit_text(ctx, &b, buf, sizeof(buf), txt, COMP_TEXT, slot_len(&b) - lead);
+    txt = buf;
+    slot_trim(&b, left, (slot_len(&b) - lead - text_width(ctx, txt, size)) / 2);
+    GPoint at = slot_past(&b, left, -w / 2);
+    if (fill && !theme_is_on()) {  // on a band: in its ink, the outline alone
+      text_draw_along(ctx, fill, at, b.center, isize, fill_color);
+    }
+    text_draw_along(ctx, icon, at, b.center, isize, color);
+    slot_trim(&b, left, lead);
+    comp_label(ctx, &b, left, txt, size, GColorWhite);
+    return;
   }
-  text_draw_along(ctx, icon, at, b.center, isize, color);
-  slot_trim(&b, left, lead);
-  comp_label(ctx, &b, left, txt, size, GColorWhite);
-#else
   // The icon in the corner, the text on the arc on the same ray from the center.
   GPoint at = slot_corner(s, COMP_GAP + COMP_ICON / 2);
   int32_t ray = atan2_lookup(at.x - s->center.x, s->center.y - at.y);  // polar()'s angle: sin is x, -cos is y
@@ -436,7 +453,6 @@ void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor 
   }
   text_draw(ctx, icon, at, isize, color);
   text_draw_arc(ctx, txt, s->center, ray, s->radius, comp_fit(ctx, txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
-#endif
 }
 
 // Label laid along the arc at an end; the arc is trimmed to make room so
@@ -445,15 +461,15 @@ void comp_end_label(GContext *ctx, Slot *s, int end, const char *txt) {
   comp_label(ctx, s, end, txt, COMP_TEXT, GColorWhite);
 }
 
-// Just past the arc, toward the screen corner. Gabbro has no corners: the icon
-// goes along the arc at its left end, which is trimmed like for a label.
+// Just past the arc, toward the screen corner. Along a slot: the icon goes
+// along the arc at its left end, which is trimmed like for a label.
 void comp_icon(GContext *ctx, Slot *s, const char *icon, GColor color) {
   int size = icon_size(icon);
-#if defined(PBL_PLATFORM_GABBRO)
-  int end = slot_left_end(s), w = text_width(ctx, icon, size);
-  text_draw_along(ctx, icon, slot_past(s, end, -w / 2), s->center, size, color);
-  slot_trim(s, end, w + icon_gap(icon));
-#else
+  if (SLOT_ALONG(s)) {
+    int end = slot_left_end(s), w = text_width(ctx, icon, size);
+    text_draw_along(ctx, icon, slot_past(s, end, -w / 2), s->center, size, color);
+    slot_trim(s, end, w + icon_gap(icon));
+    return;
+  }
   text_draw(ctx, icon, slot_corner(s, COMP_GAP + COMP_ICON / 2), size, color);
-#endif
 }

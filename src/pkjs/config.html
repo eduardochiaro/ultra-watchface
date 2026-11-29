@@ -161,6 +161,7 @@
 		<div class="card">
 			<a class="row" href="#corners" id="corners-row"><span>Corners<small id="corners-sum"></small></span></a>
 			<a class="row" href="#center"><span>Center<small id="center-sum"></small></span></a>
+			<a class="row" href="#ring-comp" id="ring-comp-row"><span>Ring complication<small id="ring-comp-sum"></small></span></a>
 			<a class="row" href="#custom"><span>Custom complications<small id="custom-sum"></small></span></a>
 			<a class="row" href="#plugins"><span>Plugins<small id="plugins-sum"></small></span></a>
 		</div>
@@ -249,6 +250,11 @@
 
 <section class="page" id="page-center" data-title="Center" hidden>
 	<div class="grid" id="centers"></div>
+</section>
+
+<section class="page" id="page-ring-comp" data-title="Ring complication" hidden>
+	<p class="soft" style="margin: 0 0 8px">Along the top of the ring, centered on 12. Text takes up to half of it, a bar or gauge a third.</p>
+	<div id="ring-place"></div>
 </section>
 
 <section class="page" id="page-custom" data-title="Custom complications" hidden>
@@ -504,7 +510,7 @@
 	// The #defines at the top of ultra-watchface.c, complications.h and center.c.
 	// lite: the older watches, no corners. bw: black and white only.
 	var LITE = { w: 144, h: 168, DIAL_R: 66, NUM_R_BIG: 54, NUM_R: 48, NUM_BIG: 11, NUM_SMALL: 7, INNER_R: 38, CHRONO_NUM: 6, SCALE: 70,
-		SUB_D: 22, SUB_R: 11, SUB_TEXT: 6, SUB_SMALL: 5, SUB_LOW: 7, lite: true };
+		SUB_D: 22, SUB_R: 11, SUB_TEXT: 6, SUB_SMALL: 5, SUB_LOW: 7, COMP_T: 4, TEXT: 7, ICON: 13, THUMB: 10, lite: true };
 	var GEO = {
 		emery: { w: 200, h: 228, DIAL_R: 94, NUM_R_BIG: 77, NUM_R: 69, NUM_BIG: 14, NUM_SMALL: 9, INNER_R: 54, CHRONO_NUM: 8, SCALE: 100,
 			COMP_R: 108, COMP_T: 6, COMP_SPAN: 45, COMP_LEAD: 15, SUB_D: 31, SUB_R: 16, SUB_TEXT: 8, SUB_SMALL: 6, SUB_LOW: 10, TEXT: 8, ICON: 18, THUMB: 14 },
@@ -523,10 +529,14 @@
 	if (g.lite) {
 		CORNERS.forEach(function (c) { settings[c.key] = 0; });
 	}
+	var RINGED = NO_RING_PLATFORMS.indexOf(state.platform) < 0;
+	if (!RINGED) {
+		settings.SLOT_RING = 0;
+	}
 	// No alarm service in the SDK there: no next alarm (56).
 	var ALARMS = !GEO[state.platform] || ALARM_PLATFORMS.indexOf(state.platform) >= 0;
 	if (!ALARMS) {
-		CORNERS.concat(CENTERS).forEach(function (c) {
+		PLACES.forEach(function (c) {
 			if (settings[c.key] === 56) {
 				settings[c.key] = 0;
 			}
@@ -738,13 +748,34 @@
 
 	function face(now) {
 		var cx = g.w / 2, cy = g.h / 2, scheme = settings.SCHEME, out = [];
-		function T(c) { return theme(c, scheme); }
+		// theme_on(): while set ({ fill, ink }, themed), drawing is on a ring's band: black is
+		// the fill, the other grays its ink, and anything that would be the fill's color the ink too
+		var onBand = null;
+		function T(c) {
+			if (onBand && /^#(\w\w)\1\1$/.test(c)) {
+				return c === C.black ? onBand.fill : onBand.ink;
+			}
+			var t = theme(c, scheme);
+			return onBand && t === onBand.fill ? onBand.ink : t;
+		}
+		// text_color(): text and icons on a band are all in its ink
+		function inked(c) { return onBand ? onBand.ink : T(c); }
 		function ink(fill) { return light(hexChans(T(fill))) === lightScheme(scheme) ? C.white : C.black; }  // ink_on()
 		function f(n) { return Math.round(n * 100) / 100; }
 		function rad(a) { return a * Math.PI / 180; }
 		function clamp(p) { return Math.max(0, Math.min(100, p)); }
 		// r from the face center, or from c (subdials)
 		function P(a, r, c) { c = c || [cx, cy]; return [c[0] + r * Math.sin(rad(a)), c[1] - r * Math.cos(rad(a))]; }
+		// draw_measure_begin(): while set, the slot shapes and text below draw nothing,
+		// they note how far either side of 12 they reach, and whether one was an arc
+		var meas = null;
+		function spanned(a0, a1) {
+			[a0, a1].forEach(function (a) { meas.reach = Math.max(meas.reach, Math.abs(((a % 360) + 540) % 360 - 180)); });
+		}
+		function reachAt(p, half) {
+			var dx = p[0] - cx, dy = p[1] - cy, r = Math.hypot(dx, dy), a = Math.atan2(dx, -dy) * 180 / Math.PI, h = r ? half / r * 180 / Math.PI : 0;
+			spanned(a - h, a + h);
+		}
 		function stroke(d, c, w) { out.push('<path d="' + d + '" fill="none" stroke="' + T(c) + '" stroke-width="' + w + '" stroke-linecap="round"/>'); }
 		function ring(r, c, w) { out.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + T(c) + '" stroke-width="' + w + '"/>'); }
 		function disc(p, r, c, edge) {
@@ -755,16 +786,23 @@
 		// An icon with a <name>_fill glyph has it under it, light: ICON_QUIET_FILL in status.c, lit
 		var FILLS = { quiet: "#FFAAFF", alarm: "#FFFFAA" };
 		function icon(name, p, s, c, rot) {
-			if (FILLS[name]) {
+			if (meas) {
+				return reachAt(p, s / 2);
+			}
+			// on a band: in its ink, the outline alone
+			if (FILLS[name] && !onBand) {
 				icon(name + "_fill", p, s, FILLS[name], rot);
 			}
-			out.push('<path d="' + ICONS[name] + '" transform="' + (rot ? "rotate(" + f(rot) + " " + f(p[0]) + " " + f(p[1]) + ") " : "") + 'translate(' + f(p[0] - s / 2) + " " + f(p[1] - s / 2) + ") scale(" + f(s / 24) + ')" fill="' + T(c) + '"/>');
+			out.push('<path d="' + ICONS[name] + '" transform="' + (rot ? "rotate(" + f(rot) + " " + f(p[0]) + " " + f(p[1]) + ") " : "") + 'translate(' + f(p[0] - s / 2) + " " + f(p[1] - s / 2) + ") scale(" + f(s / 24) + ')" fill="' + inked(c) + '"/>');
 		}
 		// draw.h: a "%" 3/4 the size, a subdial's; CORNER_PCT is a corner's
 		var SMALL_PCT = "\uE018", CORNER_PCT = g.round ? SMALL_PCT : "%";
 		function glyphs(s) { return String(s).replace(SMALL_PCT, '<tspan font-size="75%">%</tspan>'); }
 		function text(s, p, cap, c, rot) {
-			out.push('<text x="' + f(p[0]) + '" y="' + f(p[1]) + '" font-size="' + f(cap / 0.7) + '" fill="' + T(c) +
+			if (meas) {
+				return reachAt(p, width(String(s), cap) / 2);
+			}
+			out.push('<text x="' + f(p[0]) + '" y="' + f(p[1]) + '" font-size="' + f(cap / 0.7) + '" fill="' + inked(c) +
 				'" transform="rotate(' + f(rot) + " " + f(p[0]) + " " + f(p[1]) + ')" text-anchor="middle" dominant-baseline="central">' + glyphs(s) + "</text>");
 		}
 		function seg(p, q) { return "M" + f(p[0]) + " " + f(p[1]) + "L" + f(q[0]) + " " + f(q[1]); }
@@ -777,10 +815,14 @@
 		// a cap height off r.
 		var curves = 0;
 		function along(s, a, r, cap, c) {
+			if (meas) {
+				var h = width(String(s), cap) / 2 / r * 180 / Math.PI;
+				return spanned(a - h, a + h);
+			}
 			var top = Math.cos(rad(a)) >= 0, id = "curve" + curves++;
 			out.push('<path id="' + id + '" d="' + (top ? arc(r - cap / 2, a - 80, a + 80) : arc(r + cap / 2, a + 80, a - 80)) +
 				'" fill="none"/><text><textPath href="#' + id + '" startOffset="50%" text-anchor="middle" font-size="' + f(cap / 0.7) +
-				'" fill="' + T(c) + '">' + glyphs(s) + "</textPath></text>");
+				'" fill="' + inked(c) + '">' + glyphs(s) + "</textPath></text>");
 		}
 
 		// Slot helpers from draw.c: a0 is the pinned end, percentages run a0 -> a1
@@ -796,10 +838,20 @@
 			s.a1 -= deg(s, px);
 		}
 		}
-		function sarc(s, p0, p1, c) { stroke(arc(s.r, at(s, p0), at(s, p1)), c, s.t); }
+		function sarc(s, p0, p1, c) {
+			if (meas) {
+				var cap = s.t / 2 / s.r * 180 / Math.PI, a = Math.min(at(s, p0), at(s, p1)), b = Math.max(at(s, p0), at(s, p1));
+				meas.arc = true;
+				return spanned(a - cap, b + cap);
+			}
+			stroke(arc(s.r, at(s, p0), at(s, p1)), c, s.t);
+		}
 		// slot_dot on a corner gauge: as wide as the bar, a 2px ring around it
 		function dot(s, p) {
 			var q = P(at(s, p), s.r);
+			if (meas) {
+				return reachAt(q, s.t / 2 + 1);
+			}
 			out.push('<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + (s.t / 2 + 1) + '" fill="' + T(C.white) + '" stroke="' + T(C.black) + '" stroke-width="2"/>');
 		}
 		// ponytail: fixed per-glyph width; the watch measures with fctx
@@ -819,6 +871,12 @@
 			return [str, Math.max(size, min)];
 		}
 		function slen(s) { return Math.abs(s.a1 - s.a0) * Math.PI / 180 * s.r; }
+		// comp_fit_text(): [str, size]; on the ring no smaller than TEXT, cut short with "..."
+		function fitted(s, str, cap, px) { return s.ring ? clip(str, cap, Math.min(cap, g.TEXT), px) : [str, fitCap(str, cap, px)]; }
+		// a label at an end, fitted to px
+		function fitLabel(s, end, str, px) { var ft = fitted(s, str, g.TEXT, px); endLabel(s, end, ft[0], ft[1]); }
+		// a text along the middle, fitted to the slot
+		function alongFit(s, str) { var ft = fitted(s, str, g.TEXT + 2, slen(s)); along(ft[0], mid(s), s.r, ft[1], C.white); }
 		function endLabel(s, end, str, cap, col) {
 			cap = cap || g.TEXT;
 			var w = width(str, cap);
@@ -834,12 +892,12 @@
 		}
 		// comp_fill_gauge: label on the left end, filling from the left
 		function bar(s0, pct, c, label, ic) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s);
 			pct = clamp(pct);
 			if (ic) {
 				compIcon(s, ic, c);
 			}
-			endLabel(s, left, label, fitCap(label, g.TEXT, slen(s) / 2));
+			fitLabel(s, left, label, slen(s) / 2);
 			sarc(s, 0, 100, C.track);
 			if (pct > 0) {
 				sarc(s, left, left ? 100 - pct : pct, c);
@@ -859,7 +917,7 @@
 		function iconWidth(ic) { return ic.name === undefined ? g.ICON : ic.name.length * g.TEXT / 0.7 * 0.6; }
 		function compIcon(s, ic, c) {
 			var named = ic.name !== undefined, w = iconWidth(ic);
-			if (!g.round) {
+			if (!s.along) {
 				var p = corner(s, 4 + g.ICON / 2);
 				return named ? text(ic.name, p, g.TEXT, c, 0) : icon(ic, p, g.ICON, c);
 			}
@@ -874,9 +932,10 @@
 		// comp_icon_text: no bar, text on the arc's middle, icon toward the corner; round: "ICON 72 BPM" centered.
 		// column (comp_icon_fill_text): not round, the text on the arc on the icon's ray from the center
 		function iconText(s, ic, label, c, column) {
-			if (g.round) {
+			if (s.along) {
 				var left = leftEnd(s), lead = iconWidth(ic) + (ic.name === undefined ? 4 : 8);
-				var cap = fitCap(label, g.TEXT, slen(s) - lead);
+				var ft = fitted(s, label, g.TEXT, slen(s) - lead), cap = ft[1];
+				label = ft[0];
 				trim(s, left, (slen(s) - lead - width(label, cap)) / 2);
 				compIcon(s, ic, c);
 				return endLabel(s, left, label, cap);
@@ -892,6 +951,10 @@
 		// comp_sections(): a section per color, 2px apart; `mark` 2px thicker
 		function cells(a0, a1, r, t, flip, cols, mark, cen) {
 			var n = cols.length, span = a1 - a0;
+			if (meas && !cen) {
+				meas.arc = true;
+				return spanned(Math.min(a0, a1), Math.max(a0, a1));
+			}
 			var ins = (span > 0 ? 1 : -1) * (t + 2) / 2 / r * 180 / Math.PI;  // its cap and half the gap
 			cols.forEach(function (col, i) {
 				var j = flip ? n - 1 - i : i, d = arc(r, a0 + span * j / n + ins, a0 + span * (j + 1) / n - ins, cen);
@@ -906,30 +969,30 @@
 		// comp_band_draw: caption on the end, value by the middle; round: both lead the sections
 		// `shows`: its text, else v
 		function bandGauge(s0, v, bands, caption, shows) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s);
 			var value = shows != null ? shows : v >= 0 ? String(v) : "--";
-			var label = g.round ? (caption ? caption + " " : "") + value : caption;
+			var label = s0.along ? (caption ? caption + " " : "") + value : caption;
 			if (label) {
-				endLabel(s, left, label, fitCap(label, g.TEXT, slen(s) / 2));
+				fitLabel(s, left, label, slen(s) / 2);
 			}
 			sections(s.a0, s.a1, s.r, s.t, left, v, bands);
-			if (!g.round) {
+			if (!s0.along) {
 				along(value, mid(s0), s0.r + g.THUMB, fitCap(value, g.TEXT + 2, slen(s0)), C.white);
 			}
 		}
 		// comp_rain_hourly_draw: laid out like bar, the sections for its fill
 		function rainHourly(s0) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s);
 			compIcon(s, "umbrella", C.picton);
 			endLabel(s, left, RAIN_NOW >= 0 ? RAIN_NOW + CORNER_PCT : "--");
 			cells(s.a0, s.a1, s.r, s.t, left, rainCols(scheme), 1);
 		}
 		// comp_band_gauge_draw: laid out like bandGauge, the sections one shaded arc with a thumb
 		function bandRange(s0, v, bands, top, caption) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s), value = v >= 0 ? String(v) : "--", pct = bandPct(v, bands, top);
-			var label = g.round ? caption + " " + value : caption;
-			endLabel(s, left, label, fitCap(label, g.TEXT, slen(s) / 2));
-			if (!g.round) {
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s), value = v >= 0 ? String(v) : "--", pct = bandPct(v, bands, top);
+			var label = s0.along ? caption + " " + value : caption;
+			fitLabel(s, left, label, slen(s) / 2);
+			if (!s0.along) {
 				along(value, mid(s0), s0.r + g.THUMB, g.TEXT + 2, C.white);
 			}
 			if (pct < 0) {
@@ -940,10 +1003,10 @@
 		}
 		// comp_range_draw: min on the left end, max on the right, thumb at pct (< 0: bare track), value centered
 		function rangeGauge(s0, pct, min, max, value, cols) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, lo = leftEnd(s), cap = fitCap(value, g.TEXT + 2, slen(s0));
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, lo = leftEnd(s), cap = fitCap(value, g.TEXT + 2, slen(s0));
 			// round: no room beside the arc, the value leads, then min, the gauge and max, those two dimmer
-			if (g.round) {
-				endLabel(s, lo, value, fitCap(value, g.TEXT, slen(s) / 2));
+			if (s.along) {
+				fitLabel(s, lo, value, slen(s) / 2);
 				if (pct < 0) {
 					return sarc(s, 0, 100, C.track);
 				}
@@ -980,7 +1043,7 @@
 			} else if (a.type === 1) {
 				bar(s, a.pct, ink, a.text, { name: a.name });
 			} else {
-				if (!g.round) {
+				if (!s.along) {
 					line = a.text;
 					along(a.name, mid(s), s.r + g.THUMB + 2, fitCap(a.name, g.TEXT + 2, slen(s)), ink);
 				}
@@ -992,7 +1055,7 @@
 		// comp_battery_draw: like bar(), "BOLT 82% BAR", the bolt in its own color
 		function batteryColor() { return BATTERY > 70 ? C.green : BATTERY < 15 ? C.red : C.accent; }  // level_color()
 		function battery(s0) {
-			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s);
 			compIcon(s, "bolt", C.white);
 			endLabel(s, left, BATTERY + CORNER_PCT);
 			sarc(s, 0, 100, C.track);
@@ -1003,18 +1066,22 @@
 		// comp_calendar_draw: weekday outside, yesterday/today/tomorrow boxes
 		function calendar(s0) {
 			// the boxes stay in the corner's arc when it is joined
-			var s = { a0: s0.c0, a1: s0.c1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t }, left = leftEnd(s);
+			var s = { a0: s0.c0, a1: s0.c1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, left = leftEnd(s);
 			// round: the weekday leads the boxes, which share what is left of the arc
-			if (g.round) {
+			if (s.along) {
 				endLabel(s, left, W.days[now.getDay()]);
 			} else {
 				along(W.days[now.getDay()], mid(s), s.r + g.THUMB + 2, g.TEXT + 2, C.white);
 			}
 			s.t = g.TEXT + 5;
-			var today = ink(C.melon), step = g.round ? 34 : 22, half = g.round ? 14 : 9;
+			var today = ink(C.melon), step = s.along ? 34 : 22, half = s.along ? 14 : 9;
 			[-1, 0, 1].forEach(function (d) {
 				var p = 50 + (left ? -d : d) * step;
 				// ponytail: square ends; the watch rounds the corners by 2px
+				if (meas) {
+					meas.arc = true;
+					spanned(Math.min(at(s, p - half), at(s, p + half)), Math.max(at(s, p - half), at(s, p + half)));
+				}
 				out.push('<path d="' + arc(s.r, at(s, p - half), at(s, p + half)) + '" fill="none" stroke="' + T(d ? C.dg : C.melon) + '" stroke-width="' + s.t + '"/>');
 				along(String(new Date(now.getFullYear(), now.getMonth(), now.getDate() + d).getDate()), at(s, p), s.r, g.TEXT, d ? C.lg : today);
 			});
@@ -1026,7 +1093,7 @@
 		var DIR = { SLOT_TL: 1, SLOT_TR: -1, SLOT_BR: 1, SLOT_BL: -1 };
 		function cornerSlot(k) {
 			var a0 = SIDE[k] - DIR[k] * g.COMP_LEAD, a1 = a0 + DIR[k] * g.COMP_SPAN;
-			return { a0: a0, a1: a1, c0: a0, c1: a1, r: g.COMP_R, t: g.COMP_T };
+			return { a0: a0, a1: a1, c0: a0, c1: a1, r: g.COMP_R, t: g.COMP_T, along: !!g.round };
 		}
 		(g.lite ? [] : runs(settings.JOIN, g.round)).forEach(function (run) {
 			var k = run.owner, s = cornerSlot(k), first = cornerSlot(run.corners[0]), last = cornerSlot(run.corners[run.corners.length - 1]);
@@ -1095,12 +1162,12 @@
 				var date = dateParts(fmt, now).filter(Boolean).join(fmt === 4 ? "/" : " ");
 				// The full date: the month in full, the weekday beside the arc; round: one line
 				if (fmt === 3) {
-					date = (g.round ? W.days[now.getDay()] + " " : "") + now.getDate() + " " + W.months[now.getMonth()];
-					if (!g.round) {
+					date = (s.along ? W.days[now.getDay()] + " " : "") + now.getDate() + " " + W.months[now.getMonth()];
+					if (!s.along) {
 						along(W.days[now.getDay()], mid(s), s.r + g.THUMB + 2, g.TEXT + 2, C.white);
 					}
 				}
-				along(date, mid(s), s.r, fitCap(date, g.TEXT + 2, slen(s)), C.white);
+				alongFit(s, date);
 			}
 			if (id === 37) {
 				bandGauge(s, now.getDate(), weekBands(now), W.days[now.getDay()]);
@@ -1108,25 +1175,25 @@
 			if (id === 38 || id === 42 || id === 43 || id === 45) {
 				// progress_draw: the year, month, week or weekday curved by the middle; round: it leads the bar
 				var pr = progress(id, now);
-				bar(s, pr[0], C.accent, pr[0] + CORNER_PCT, g.round ? { name: pr[1] } : null);
-				if (!g.round) {
+				bar(s, pr[0], C.accent, pr[0] + CORNER_PCT, s.along ? { name: pr[1] } : null);
+				if (!s.along) {
 					along(pr[1], mid(s), s.r + g.THUMB, g.TEXT + 2, C.white);
 				}
 			}
 			// comp_countdown_draw: "64 DAYS LEFT" on the arc, the name beside it; round: one line
 			if (id === COUNT_ID) {
 				var name = settings["TEXT_" + k.slice(5)], cd = countdown(settings["COUNT_" + k.slice(5)], now);
-				var days = (g.round && name ? name + " " : "") + cd.filter(Boolean).join(" ");
-				if (!g.round && name) {
+				var days = (s.along && name ? name + " " : "") + cd.filter(Boolean).join(" ");
+				if (!s.along && name) {
 					along(name, mid(s), s.r + g.THUMB + 2, g.TEXT + 2, C.white);
 				}
-				along(days, mid(s), s.r, fitCap(days, g.TEXT + 2, slen(s)), C.white);
+				alongFit(s, days);
 			}
 			if (id === 44) {
 				// comp_pressure_draw: no gauge, the value along the arc, the unit for an icon; round: one line, "1013 hPa"
 				var pv = pressure();
-				if (g.round) {
-					along(pv.value + " " + pv.unit, mid(s), s.r, fitCap(pv.value + " " + pv.unit, g.TEXT + 2, slen(s)), C.white);
+				if (s.along) {
+					alongFit(s, pv.value + " " + pv.unit);
 				} else {
 					iconText(s, { name: pv.unit }, pv.value, C.picton);
 				}
@@ -1135,7 +1202,7 @@
 				bar(s, HUM, C.cyan, HUM >= 0 ? HUM + CORNER_PCT : "--", "drop");
 			}
 			if (id === 14) {
-				along(settings["TEXT_" + k.slice(5)], mid(s), s.r, fitCap(settings["TEXT_" + k.slice(5)], g.TEXT + 2, slen(s)), C.white);
+				alongFit(s, settings["TEXT_" + k.slice(5)]);
 			}
 			if (id === 8) {
 				iconText(s, "heart", BPM + " BPM", C.red);
@@ -1166,7 +1233,7 @@
 			}
 			// comp_beat_draw: like the heart, a big @ for an icon
 			if (id === 24) {
-				if (g.round) {
+				if (s.along) {
 					iconText(s, { name: "@" }, beats(now), C.red);
 				} else {
 					along(beats(now), mid(s), s.r, g.TEXT + 2, C.white);
@@ -1185,12 +1252,12 @@
 			if (id === 31 || id === 32) {
 				var z = zone(settings["ZONE_" + k.slice(5)]);
 				var label = id === 31 ? clock(now.getHours(), now.getMinutes()) : z.name + " " + zoneClock(now, z.offset);
-				along(label, mid(s), s.r, fitCap(label, g.TEXT + 2, slen(s)), C.white);
+				alongFit(s, label);
 			}
 			// location.c: the city, text only; "--" in weather saved before it had one
 			if (id === 36) {
 				var place = weather.LOCATION || "--";
-				along(place, mid(s), s.r, fitCap(place, g.TEXT + 2, slen(s)), C.white);
+				alongFit(s, place);
 			}
 			if (id === 33) {
 				iconText(s, { name: "ZZ" }, sleepText(), "#AA55FF");
@@ -1245,6 +1312,41 @@
 		}
 		// ring_text(): upright on the rectangular ring
 		function turn(rot) { return SQ ? 0 : rot; }
+
+		// The ring complication, track() and ring_layout() in ultra-watchface.c: its
+		// arc's centerline r, the band from in to out painted `fill` under it (the ticks and
+		// numerals go, its color stays; none: the numerals stepping aside is enough), its
+		// ticks `step` degrees apart. onBand: drawn in the band's ink. Text gets up to
+		// half the ring, a bar or gauge a third; it hides what it reaches and 4px more.
+		var bandIn = OUT - CHR_BAND - CHR_INSET, tachOut = OUT - PX(7) - 2, bandFill = handColor("BAND_COLOR", C.white);
+		var track = settings.RING === 1 ? { r: OUT - MIN_TICK / 2, in: OUT - MIN_TICK - 1, out: OUT + 1, step: 6, fill: C.black } :
+			tachy ? { r: Math.trunc((bandIn + tachOut) / 2), in: bandIn, out: tachOut, step: 0, fill: handColor("BAND_COLOR", secondCol), onBand: true } :
+			sport ? { r: OUT - Math.trunc(CHR_BAND / 2), in: OUT - CHR_BAND, out: OUT, step: 3, fill: bandFill, onBand: true } :
+			banded ? { r: Math.trunc((bandIn + OUT) / 2), in: bandIn, out: OUT, step: compass ? 5 : 3, fill: bandFill, onBand: true } :
+			{ r: Math.min(g.NUM_R_BIG, g.DIAL_R - 10 - Math.trunc((g.TEXT + 2) / 2)), in: 0, out: 0, step: 0 };
+		function ringSlot(half) { return { a0: -half, a1: half, c0: -half, c1: half, r: track.r, t: g.COMP_T, along: true, ring: true }; }
+		var gap = 0, ringAt = null;
+		if (settings.SLOT_RING) {
+			var drawn = out;
+			for (var span = 180; span >= 120; span -= 60) {
+				out = [];
+				meas = { reach: 0, arc: false };
+				cornerDraw("SLOT_RING", ringAt = ringSlot(span / 2));
+				if (!meas.arc) {
+					break;
+				}
+			}
+			out = drawn;
+			gap = meas.reach ? meas.reach + 4 / track.r * 180 / Math.PI : 0;
+			if (gap && track.step) {
+				gap = (Math.ceil(gap / track.step - 0.5) + 0.5) * track.step;
+			}
+			meas = null;
+		}
+		// ring_hides(): what sits at `a`, r out and `half` px either side, is under it
+		function hides(a, r, half) {
+			return gap > 0 && Math.abs(((a % 360) + 540) % 360 - 180) - half / r * 180 / Math.PI < gap;
+		}
 		var i, hour;
 		if (settings.RING === 1) {
 			// draw_minimal
@@ -1263,8 +1365,12 @@
 			rring(tachOut - tachW / 2, tachCol, tachW);
 			// ponytail: straight, turned as a whole; the watch curves each digit
 			for (i = 10; i <= 60; i += 10) {
-				text(String(i), R(i * 6, OUT - PX(18)), g.NUM_SMALL - 2, tachInk, turn(i <= 15 || i >= 45 ? i * 6 : i * 6 + 180));
-				disc(R(i * 6 - 30, OUT - PX(18)), 2, tachInk);
+				if (!hides(i * 6, OUT - PX(18), width(String(i), g.NUM_SMALL - 2) / 2)) {
+					text(String(i), R(i * 6, OUT - PX(18)), g.NUM_SMALL - 2, tachInk, turn(i <= 15 || i >= 45 ? i * 6 : i * 6 + 180));
+				}
+				if (!hides(i * 6 - 30, OUT - PX(18), 2)) {
+					disc(R(i * 6 - 30, OUT - PX(18)), 2, tachInk);
+				}
 			}
 		} else if (compass) {
 			// draw_compass: chronograph's band, a tick every 5 degrees, N E S W upright, 30..330 turned between
@@ -1276,7 +1382,10 @@
 			}
 			// ponytail: the degrees are straight, turned as a whole; the watch curves each digit
 			for (i = 0; i < 12; i++) {
-				var cmpAt = R(i * 30, OUT - (CMP_TICK + cmpBand) / 2);
+				var cmpAt = R(i * 30, OUT - (CMP_TICK + cmpBand) / 2), cmpTxt = i % 3 === 0 ? W.points[i / 3 * 2] : String(i * 30);
+				if (hides(i * 30, OUT - (CMP_TICK + cmpBand) / 2, width(cmpTxt, i % 3 === 0 ? g.CHRONO_NUM + 2 : g.NUM_SMALL - 2) / 2)) {
+					continue;
+				}
 				if (i % 3 === 0) {
 					text(W.points[i / 3 * 2], cmpAt, g.CHRONO_NUM + 2, cmpInk, 0);
 				} else {
@@ -1300,6 +1409,9 @@
 			// ponytail: sport's are straight, turned as a whole; the watch curves each digit
 			for (var n = 1; n <= 12; n++) {
 				var m = n * 5 % 60;
+				if (hides(n * 30, sport ? OUT - PX(15) : OUT - (TICK[0] + band) / 2, width(sport ? "00" : String(n), sport ? g.NUM_SMALL - 2 : g.CHRONO_NUM) / 2)) {
+					continue;
+				}
 				if (sport) {
 					text(("0" + m).slice(-2), R(n * 30, OUT - PX(15)), g.NUM_SMALL - 2, bandInk, turn(m <= 15 || m >= 45 ? m * 6 : m * 6 + 180));
 				} else {
@@ -1320,11 +1432,24 @@
 				if (big) {
 					stroke(seg(R(h * 30, g.DIAL_R + 1), R(h * 30, g.DIAL_R - 5)), secondCol, 3);
 				}
+				if (hides(h * 30, big ? g.NUM_R_BIG : g.NUM_R, width(roman ? ROMAN[h - 1] : String(h), big ? g.NUM_BIG : g.NUM_SMALL) / 2)) {
+					continue;
+				}
 				text(roman ? ROMAN[h - 1] : String(h), R(h * 30, big ? g.NUM_R_BIG : g.NUM_R), big ? g.NUM_BIG : g.NUM_SMALL,
 					big || lightScheme(scheme) ? C.white : C.lg, turn(!roman ? 0 : h <= 3 || h >= 9 ? h * 30 : h * 30 + 180));
 			}
 			rring(g.DIAL_R, C.lg, 2);
 			rring(g.DIAL_R + 4, C.dg, 1);
+		}
+
+		// The ring complication over the dial, its band cleared first
+		if (gap) {
+			if (track.out > track.in) {
+				out.push('<path d="' + arc((track.in + track.out) / 2, -gap, gap) + '" fill="none" stroke="' + T(track.fill) + '" stroke-width="' + (track.out - track.in) + '"/>');
+			}
+			onBand = track.onBand ? { fill: T(track.fill), ink: T(ink(track.fill)) } : null;
+			cornerDraw("SLOT_RING", ringAt);
+			onBand = null;
 		}
 
 		// center_draw: a subdial per CENTER_* setting, rings open at the bottom from -120° to 120°
@@ -1749,6 +1874,7 @@
 		$("scheme-swatch").style.background = theme(C.black, settings.SCHEME);
 		$("scheme-swatch").style.boxShadow = "inset 0 0 0 2px " + theme(C.lg, settings.SCHEME);
 		$("ring-sum").textContent = _(RINGS[settings.RING]) + (g.lite && !g.round && settings.SQUARE ? " \u00B7 " + _("Rectangular") : "");
+		$("ring-comp-sum").textContent = compLabel(settings.SLOT_RING);
 		$("square").setAttribute("aria-checked", !!settings.SQUARE);
 		$("hands-sum").textContent = _(HANDS[settings.HANDS]);
 		var place = settings.WEATHER_PLACE ? settings.WEATHER_PLACE.label : _("The phone's location");
@@ -1824,6 +1950,7 @@
 	var MODELS = { basalt: "Pebble Time", chalk: "Pebble Time Round", diorite: "Pebble 2", flint: "Pebble 2 Duo", emery: "Pebble Time 2", gabbro: "Pebble Round 2" };
 	function caption() { $("caption").textContent = (MODELS[state.platform] ? MODELS[state.platform] + " · " : "") + _(state.weather ? "sample health" : "sample data"); }
 	$("corners-row").hidden = !!g.lite;
+	$("ring-comp-row").hidden = !RINGED;
 	$("square-row").hidden = !g.lite || !!g.round;  // the older rectangular watches
 	$("hand-colors").hidden = $("hand-dots").hidden = !!g.bw;
 	// <option>s, an <optgroup> around each run of the same `group`
@@ -1846,9 +1973,9 @@
 		}), options.slice(-1));  // None stays last
 		return places.map(function (c) {
 			var at = c.key.split("_")[1], t = "TEXT_" + at, label = _(c.label);
-			return '<label class="card corner"' + (c.key.indexOf("SLOT_") === 0 ? ' data-corner="' + c.key + '"' : "") + "><span>" + label + '</span><select data-slot="' + c.key + '">' +
+			return '<label class="card corner"' + (CELLS[c.key] ? ' data-corner="' + c.key + '"' : "") + "><span>" + label + '</span><select data-slot="' + c.key + '">' +
 				optionList(options, family(settings[c.key])) + '</select><input type="text" data-text="' + t + '" data-slot-key="' + c.key + '" value="' + esc(settings[t]) +
-				'" maxlength="' + (t.length === 6 ? 4 : 12) + '" autocomplete="off" placeholder="' + _("Text") + '" aria-label="' + _("{0} text", label) + '">' +
+				'" maxlength="' + (t === "TEXT_RING" ? 120 : textMax(t)) + '" autocomplete="off" placeholder="' + _("Text") + '" aria-label="' + _("{0} text", label) + '">' +
 				'<select data-zone="ZONE_' + at + '" data-slot-key="' + c.key + '" aria-label="' + _("{0} time zone", label) + '">' +
 				optionList(ZONES, settings["ZONE_" + at]) + '</select><select data-date="DATE_' + at + '" data-slot-key="' + c.key + '" aria-label="' + _("{0} date format", label) + '">' +
 				optionList(DATE_FORMATS.map(function (label, i) { return { label: _(label), value: i }; }), settings["DATE_" + at]) + "</select>" +
@@ -1866,6 +1993,7 @@
 		}).join("");
 		$("corners").innerHTML = pickers(CORNERS, COMPLICATIONS);
 		$("centers").innerHTML = pickers(CENTERS, CENTER_COMPLICATIONS);
+		$("ring-place").innerHTML = pickers(RING_PLACE, COMPLICATIONS);
 	}
 	// Saved on a reading the plugin no longer has, or a bar with no number: set right first
 	settings.PLUGINS.forEach(function (p) { settle(p, sourceOf(p)); });
@@ -2025,7 +2153,12 @@
 				'<p class="soft" data-ppreview="' + i + '" style="margin: 0; font-size: 13px">' + pluginPreview(i) + "</p>" +
 				'<p class="soft" style="margin: 0; font-size: 13px">' + _("Drag a reading into Header or Text, or tap it to add it where you last typed.") + "</p>" +
 				'<div class="tags">' + props.map(function (n) {
-					return '<button type="button" class="tag" draggable="true" data-pattern="' + esc("{{" + n + "}}") + '">' + esc(n.replace(/_/g, " ")) + "</button>";
+					function tag(pattern, label) {
+						return '<button type="button" class="tag" draggable="true" data-pattern="' + esc("{{" + pattern + "}}") + '">' + esc(label) + "</button>";
+					}
+					// A timestamp also as its day ("TUE 10") and its time ("9:30") alone
+					var stamp = source && source.properties[n].indexOf("timestamp") >= 0, name = n.replace(/_/g, " ");
+					return tag(n, name) + (stamp ? tag(n + ":date", name + " \u00B7 " + _("Date")) + tag(n + ":time", name + " \u00B7 " + _("Time")) : "");
 				}).join("") + "</div>" +
 				colorRow("PLUGINS:" + i) +
 				'<div class="grid"><button type="button" data-plugin-remove="' + i + '">' + _("Remove") + "</button>" +
@@ -2348,7 +2481,7 @@
 					state.api.splice(b.dataset.apiRemove, 1);
 				}
 				apiOpen.splice(b.dataset.apiRemove, 1);
-				CORNERS.concat(CENTERS).forEach(function (p) {
+				PLACES.forEach(function (p) {
 					if (settings[p.key] === gone) {
 						settings[p.key] = 0;
 					} else if (isApi(settings[p.key]) && settings[p.key] > gone) {
@@ -2370,7 +2503,7 @@
 					state.plugin.splice(b.dataset.pluginRemove, 1);
 				}
 				pluginOpen.splice(b.dataset.pluginRemove, 1);
-				CORNERS.concat(CENTERS).forEach(function (p) {
+				PLACES.forEach(function (p) {
 					if (settings[p.key] === lost) {
 						settings[p.key] = 0;
 					} else if (isPlugin(settings[p.key]) && settings[p.key] > lost) {

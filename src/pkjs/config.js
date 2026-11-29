@@ -239,6 +239,17 @@ var CENTERS = [
   { key: 'CENTER_B', label: 'Bottom' }
 ];
 
+// The ring complication: along the top of the dial's ring, centered on 12, as
+// wide as it needs, half the ring at most (a bar or gauge a third). It picks
+// from the corners' list. Not on the Time and Time Round, RING_COMP in draw.h:
+// the page hides it there and the watch is not sent it.
+var RING_PLACE = [{ key: 'SLOT_RING', label: 'Complication' }];
+var NO_RING_PLATFORMS = ['basalt', 'chalk'];
+var RING_KEYS = ['SLOT_RING', 'TEXT_RING', 'ZONE_RING'];
+
+// Every place a complication goes.
+var PLACES = CORNERS.concat(CENTERS, RING_PLACE);
+
 // Index = SCHEME value, see SCHEME_LIGHT / SCHEME_MONO / SCHEME_ACCENT in src/c/settings.h
 var SCHEMES = ['Black', 'White', 'White on black', 'Black on white', 'Accent'];
 var SCHEME_ACCENT = 4;
@@ -254,17 +265,17 @@ var RINGS = ['Default', 'Minimal', 'Sport', 'Chronograph', 'Roman', 'Tachymeter'
 // 0xF8 = chrome yellow); a hand or band color of 0 follows the scheme. LANG: 0
 // follows the watch's language, else a LANG_CODES index + 1 (i18n.js).
 var DEFAULTS = { SLOT_TL: 1, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, CENTER_L: 10, CENTER_R: 12, CENTER_B: 6, SCHEME: 0, UNITS: 0, STEP_GOAL: 10000, SECONDS: 0, SWEEP: 0, SHAKE_HIDE: 0, SAVER: 0, SQUARE: 0, LANG: 0, WEEK_START: 0, JOIN: 0,
-  BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, RING: 0, BAND_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0,
+  BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, RING: 0, BAND_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0, SLOT_RING: 0,
   // The Time zone complication's zone, per place: ZONE_ + the SLOT_/CENTER_ suffix, a ZONES value.
-  ZONE_TL: 'UTC', ZONE_TR: 'UTC', ZONE_BL: 'UTC', ZONE_BR: 'UTC', ZONE_T: 'UTC', ZONE_L: 'UTC', ZONE_R: 'UTC', ZONE_B: 'UTC',
+  ZONE_TL: 'UTC', ZONE_TR: 'UTC', ZONE_BL: 'UTC', ZONE_BR: 'UTC', ZONE_T: 'UTC', ZONE_L: 'UTC', ZONE_R: 'UTC', ZONE_B: 'UTC', ZONE_RING: 'UTC',
   // The Date complication's format, per place: DATE_ + the SLOT_/CENTER_ suffix, a DATE_FORMATS index.
   // On the phone: the watch gets it as the ZONE_ of a place showing the date.
-  DATE_TL: 0, DATE_TR: 0, DATE_BL: 0, DATE_BR: 0, DATE_T: 0, DATE_L: 0, DATE_R: 0, DATE_B: 0,
+  DATE_TL: 0, DATE_TR: 0, DATE_BL: 0, DATE_BR: 0, DATE_T: 0, DATE_L: 0, DATE_R: 0, DATE_B: 0, DATE_RING: 0,
   // The countdown's day, per place: COUNT_ + the SLOT_/CENTER_ suffix. Its name is the place's TEXT_.
   // On the phone: the watch gets it as the ZONE_ of a place showing the countdown, a countDay().
-  COUNT_TL: '', COUNT_TR: '', COUNT_BL: '', COUNT_BR: '', COUNT_T: '', COUNT_L: '', COUNT_R: '', COUNT_B: '',
+  COUNT_TL: '', COUNT_TR: '', COUNT_BL: '', COUNT_BR: '', COUNT_T: '', COUNT_L: '', COUNT_R: '', COUNT_B: '', COUNT_RING: '',
   // The Text complication's text, per place: TEXT_ + the SLOT_/CENTER_ suffix.
-  TEXT_TL: '', TEXT_TR: '', TEXT_BL: '', TEXT_BR: '', TEXT_T: 'PB', TEXT_L: '', TEXT_R: '', TEXT_B: '',
+  TEXT_TL: '', TEXT_TR: '', TEXT_BL: '', TEXT_BR: '', TEXT_T: 'PB', TEXT_L: '', TEXT_R: '', TEXT_B: '', TEXT_RING: '',
   // Weather: minutes between refreshes, a WEATHER_FREQS value, and where it is for:
   // { name, label, lat, lon } picked in Settings, or null for the phone's own position. Both stay on the phone.
   WEATHER_FREQ: 30, WEATHER_PLACE: null,
@@ -303,10 +314,23 @@ function clean(s, n) {
   return out;
 }
 
+// clean(), and where that cuts it short, its end given way to "...": the watch
+// gets text it draws whole, so it would never know it was cut.
+function cleanCut(s, n) {
+  var whole = clean(s, Infinity), out = clean(whole, n);
+  return out === whole ? out : clean(whole, n - 3).replace(/\s+$/, '') + '...';
+}
+
 // A plugin reading as text, its shortest shape first. A timestamp is "9:30" today,
 // "TUE 9:30" another day; `brief` (a header): the time alone. words: i18n.FACE[lang].
+// `part` picks from a timestamp, before any other shape: 'date' its day ("TUE 10"),
+// 'time' its time ("9:30"). A reading with no timestamp ignores it.
 // ponytail: always 24h; read preferences/units' clock if 12h matters.
-function pluginText(r, words, brief) {
+function pluginText(r, words, brief, part) {
+  if (part && r.timestamp) {
+    var at = new Date(r.timestamp.value * 1000);
+    return part === 'date' ? words.days[at.getDay()] + ' ' + at.getDate() : at.getHours() + ':' + ('0' + at.getMinutes()).slice(-2);
+  }
   if (r.shortText) {
     return r.shortText.text;
   }
@@ -324,10 +348,11 @@ function pluginText(r, words, brief) {
 }
 
 // '{{starts_at}} {{name}}' -> '9:30 STANDUP', from an item's readings; '--' for one it lacks.
-var PLUGIN_PATTERN = /\{\{\s*(\w+)\s*\}\}/g;
+// A timestamp's day or time alone: '{{starts_at:date}}' -> 'TUE 10', '{{starts_at:time}}' -> '9:30'.
+var PLUGIN_PATTERN = /\{\{\s*(\w+)(?::(date|time))?\s*\}\}/g;
 function pluginFill(template, props, words, brief) {
-  return String(template).replace(PLUGIN_PATTERN, function (m, name) {
-    return props[name] ? pluginText(props[name], words, brief) : '--';
+  return String(template).replace(PLUGIN_PATTERN, function (m, name, part) {
+    return props[name] ? pluginText(props[name], words, brief, part) : '--';
   });
 }
 
@@ -338,13 +363,17 @@ function pluginShows(p, props, words) {
   var r = props[p.property];
   return {
     name: clean(pluginFill(p.header || '', props, words, true), 5),
-    text: clean(p.type === 0 ? pluginFill(p.text || '', props, words) : r ? pluginText(r, words) : '', 40) || '--'
+    text: cleanCut(p.type === 0 ? pluginFill(p.text || '', props, words) : r ? pluginText(r, words) : '', 40) || '--'
   };
 }
 
-// Corners fit 12, subdials 4 (TEXT_T etc.).
+// Corners fit 12, subdials 4 (TEXT_T etc.), the ring 40.
+function textMax(k) {
+  return k === 'TEXT_RING' ? 40 : k.length === 6 ? 4 : 12;
+}
+// The ring's ends in "..." where it is cut; a corner's and a subdial's monogram just stop.
 function cleanText(k, s) {
-  return clean(s, k.length === 6 ? 4 : 12);
+  return k === 'TEXT_RING' ? cleanCut(s, textMax(k)) : clean(s, textMax(k));
 }
 
 // A complication's color: a GColor8 argb from the palette, 0 for the accent.
@@ -445,7 +474,7 @@ function withDefaults(saved) {
       s['DATE_' + p.key.split('_')[1]] = 1;
     }
   });
-  CORNERS.concat(CENTERS).forEach(function (p) {
+  PLACES.forEach(function (p) {
     if (s[p.key] === EVENT_ID) {
       s[p.key] = 0;
     }
@@ -461,7 +490,8 @@ function savedSettings() {
   }
 }
 
-function toMessage(settings) {
+// `platform`: the watch's; one without the ring complication is not sent it.
+function toMessage(settings, platform) {
   var msg = {};
   for (var k in DEFAULTS) {
     if (k !== 'APIS' && k !== 'PLUGINS' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
@@ -470,7 +500,7 @@ function toMessage(settings) {
   }
   // The watch gets a zone as its offset, and its name as the text of a place showing it.
   // A place showing the date gets its format there, one showing the countdown its day.
-  CORNERS.concat(CENTERS).forEach(function (p) {
+  PLACES.forEach(function (p) {
     var at = p.key.split('_')[1], z = zone(msg['ZONE_' + at]);
     msg['ZONE_' + at] = msg[p.key] === DATE_ID ? value('DATE_' + at, settings['DATE_' + at]) :
       msg[p.key] === COUNT_ID ? countDay(settings['COUNT_' + at]) : z.offset;
@@ -478,15 +508,18 @@ function toMessage(settings) {
       msg['TEXT_' + at] = z.name;
     }
   });
+  if (NO_RING_PLATFORMS.indexOf(platform) >= 0) {
+    RING_KEYS.forEach(function (k) { delete msg[k]; });
+  }
   return msg;
 }
 
 if (typeof module === 'object') {
   module.exports = {
     SETTINGS_KEY: SETTINGS_KEY, COMPLICATIONS: COMPLICATIONS, CENTER_COMPLICATIONS: CENTER_COMPLICATIONS, ALARM_PLATFORMS: ALARM_PLATFORMS,
-    CORNERS: CORNERS, CENTERS: CENTERS, SCHEMES: SCHEMES, SCHEME_ACCENT: SCHEME_ACCENT, HANDS: HANDS, RINGS: RINGS, VARIANTS: VARIANTS, family: family, ZONES: ZONES, zone: zone, DATE_ID: DATE_ID, DATE_FORMATS: DATE_FORMATS, yearDays: yearDays, yearDay: yearDay, isoWeek: isoWeek,
+    CORNERS: CORNERS, CENTERS: CENTERS, RING_PLACE: RING_PLACE, NO_RING_PLATFORMS: NO_RING_PLATFORMS, PLACES: PLACES, textMax: textMax, SCHEMES: SCHEMES, SCHEME_ACCENT: SCHEME_ACCENT, HANDS: HANDS, RINGS: RINGS, VARIANTS: VARIANTS, family: family, ZONES: ZONES, zone: zone, DATE_ID: DATE_ID, DATE_FORMATS: DATE_FORMATS, yearDays: yearDays, yearDay: yearDay, isoWeek: isoWeek,
     weekNumber: weekNumber, WEEK_STARTS: WEEK_STARTS, JOINS: JOINS, runs: runs, COUNT_ID: COUNT_ID, countDay: countDay,
     API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, WEATHER_FREQS: WEATHER_FREQS,
-    DEFAULTS: DEFAULTS, clean: clean, cleanText: cleanText, pluginText: pluginText, pluginFill: pluginFill, pluginShows: pluginShows, PLUGIN_PATTERN: PLUGIN_PATTERN, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
+    DEFAULTS: DEFAULTS, clean: clean, cleanCut: cleanCut, cleanText: cleanText, pluginText: pluginText, pluginFill: pluginFill, pluginShows: pluginShows, PLUGIN_PATTERN: PLUGIN_PATTERN, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
   };
 }

@@ -70,6 +70,7 @@
 
 #define ACCENT     GColorChromeYellow
 #define DEG(d)     DEG_TO_TRIGANGLE(d)
+#define PX_ANGLE   (TRIG_MAX_ANGLE * 10 / 63)  // angle 1px spans at radius 1, as in draw.c
 // Bar and outline hands: a stem out of the pin, then the bar.
 #define HAND_STEM   PX(12)  // px from the center to the bar
 #define HAND_STEM_W 2
@@ -77,6 +78,13 @@
 #define HAND_EDGE   2   // outline thickness
 
 #define PK_SETTINGS 10
+// Settings with every text full are 514 bytes, the ring complication's 70 more.
+// Without it (the Time and Time Round, where every byte of heap counts) the phone leaves it out.
+#if defined(RING_COMP)
+#define INBOX 640
+#else
+#define INBOX 528
+#endif
 #define CACHE_HEADROOM 4000   // bytes left free beside the face cache, and beside fctx
 #define LOW_BATTERY    20     // % and under, off the charger: no seconds hand
 #define SWEEP_MS       125    // a sweeping seconds hand's step: 8 a second, a 4 Hz movement's
@@ -171,6 +179,61 @@ static Reach reach(void) {
 #endif
 #define SQUARE_RC  14
 
+// The ring complication: along the top of the ring, centered on 12, as wide as
+// what it shows. Its arc's centerline `r` px out, over the band from `in` to
+// `out` px out, painted `fill` under it: the ticks and numerals on it go, its
+// color stays (in == out: nothing painted, the numerals stepping aside is
+// enough). The ticks there are `step` apart: the painted ends fall between two.
+// `on_band`: the complication is drawn on the band's color, in its ink.
+typedef struct { int16_t r, in, out; int32_t step; GColor fill; bool on_band; } Track;
+
+#if defined(RING_COMP)
+static Track track(void) {
+  int band_in = RING_OUT - CHR_BAND - CHR_INSET;
+  if (g_settings.ring == RING_MINIMAL) {
+    // No band: the ticks go to the background.
+    return (Track){ RING_OUT - MIN_TICK / 2, RING_OUT - MIN_TICK - 1, RING_OUT + 1, DEG(6), GColorBlack, false };
+  }
+  if (g_settings.ring == RING_TACHY) {
+    // The band inside the seconds ticks; the ticks stay. draw_tachy's.
+    int out = RING_OUT - TACH_TICK - 2;
+    return (Track){ (band_in + out) / 2, band_in, out, 0, picked(g_settings.band_color, picked(g_settings.second_color, ACCENT)), true };
+  }
+  GColor band = picked(g_settings.band_color, GColorWhite);  // draw_band's and draw_compass's
+  if (g_settings.ring == RING_SPORT) {
+    // The white band only; the accent ring inside it stays.
+    return (Track){ RING_OUT - CHR_BAND / 2, RING_OUT - CHR_BAND, RING_OUT, DEG(3), band, true };
+  }
+  if (banded()) {
+    return (Track){ (band_in + RING_OUT) / 2, band_in, RING_OUT, g_settings.ring == RING_COMPASS ? DEG(5) : DEG(3), band, true };
+  }
+  // Default and roman: on the 12's numeral, its text 2px inside the hour ticks.
+  int r = DIAL_R - 10 - (COMP_TEXT + 2) / 2;
+  return (Track){ r < NUM_R_BIG ? r : NUM_R_BIG, 0, 0, 0, GColorBlack, false };
+}
+#endif
+
+// How far either side of 12 the ring complication hides the ring; 0: none shown.
+#if defined(RING_COMP)
+static int32_t s_gap;
+#else
+#define s_gap 0
+#endif
+
+// Whether what sits at TRIG angle `a`, `r` px out and `half` px either side, is under it.
+static bool ring_hides(int32_t a, int r, int half) {
+  if (!s_gap) {
+    return false;
+  }
+  a = ((a % TRIG_MAX_ANGLE) + TRIG_MAX_ANGLE + TRIG_MAX_ANGLE / 2) % TRIG_MAX_ANGLE - TRIG_MAX_ANGLE / 2;
+  return abs(a) - half * PX_ANGLE / r < s_gap;
+}
+
+// The same for `txt` at `size`; measured only while something is hidden.
+static bool ring_hides_text(GContext *ctx, int32_t a, int r, const char *txt, int size) {
+  return s_gap && ring_hides(a, r, text_width(ctx, txt, size) / 2);
+}
+
 // A ring line `w` px wide, `r` px out.
 static void ring_circle(GContext *ctx, GPoint c, int r, int w, GColor color) {
   if (SQUARE) {
@@ -222,12 +285,17 @@ static void draw_band(GContext *ctx, GPoint c) {
   ray_ticks(ctx, c, 0, 60, RING_OUT - TICK[sport][1], RING_OUT - 1, 1, ink);
   ray_ticks(ctx, c, 0, 12, RING_OUT - TICK[sport][0], RING_OUT - 1, 3, hours);
   char buf[3];
+  int chrono_r = RING_OUT - (TICK[0][0] + CHR_BAND + CHR_INSET) / 2;
   for (int h = 1; h <= 12; h++) {
     snprintf(buf, sizeof(buf), sport ? "%02d" : "%d", sport ? h * 5 % 60 : h);
+    int r = sport ? CHR_NUM_R : chrono_r, size = sport ? CHR_NUM : CHRONO_NUM;
+    if (ring_hides_text(ctx, DEG(h * 30), r, buf, size)) {
+      continue;
+    }
     if (sport) {
-      ring_text(ctx, buf, c, DEG(h * 30), CHR_NUM_R, CHR_NUM, ink);
+      ring_text(ctx, buf, c, DEG(h * 30), r, size, ink);
     } else {
-      text_draw(ctx, buf, ring_point(c, DEG(h * 30), RING_OUT - (TICK[0][0] + CHR_BAND + CHR_INSET) / 2), CHRONO_NUM, ink);
+      text_draw(ctx, buf, ring_point(c, DEG(h * 30), r), size, ink);
     }
   }
 }
@@ -244,8 +312,12 @@ static void draw_tachy(GContext *ctx, GPoint c) {
   char buf[3];
   for (int n = 10; n <= 60; n += 10) {
     snprintf(buf, sizeof(buf), "%d", n);
-    ring_text(ctx, buf, c, DEG(n * 6), TACH_NUM_R, CHR_NUM, ink);
-    graphics_fill_circle(ctx, ring_point(c, DEG(n * 6 - 30), TACH_NUM_R), 2);
+    if (!ring_hides_text(ctx, DEG(n * 6), TACH_NUM_R, buf, CHR_NUM)) {
+      ring_text(ctx, buf, c, DEG(n * 6), TACH_NUM_R, CHR_NUM, ink);
+    }
+    if (!ring_hides(DEG(n * 6 - 30), TACH_NUM_R, 2)) {
+      graphics_fill_circle(ctx, ring_point(c, DEG(n * 6 - 30), TACH_NUM_R), 2);
+    }
   }
 }
 
@@ -260,11 +332,19 @@ static void draw_compass(GContext *ctx, GPoint c) {
   int r = RING_OUT - (CMP_TICK + CHR_BAND + CHR_INSET) / 2;
   char buf[4];
   for (int h = 0; h < 12; h++) {
-    if (h % 3 == 0) {
-      text_draw(ctx, words()->points[h / 3 * 2], ring_point(c, DEG(h * 30), r), CHRONO_NUM + 2, ink);
-    } else {
+    bool point = h % 3 == 0;
+    snprintf(buf, sizeof(buf), "%s", words()->points[h / 3 * 2]);
+    if (!point) {
       snprintf(buf, sizeof(buf), "%d", h * 30);
-      ring_text(ctx, buf, c, DEG(h * 30), r, CHR_NUM, ink);
+    }
+    int size = point ? CHRONO_NUM + 2 : CHR_NUM;
+    if (ring_hides_text(ctx, DEG(h * 30), r, buf, size)) {
+      continue;
+    }
+    if (point) {
+      text_draw(ctx, buf, ring_point(c, DEG(h * 30), r), size, ink);
+    } else {
+      ring_text(ctx, buf, c, DEG(h * 30), r, size, ink);
     }
   }
 }
@@ -304,11 +384,15 @@ static void draw_dial(GContext *ctx, GPoint c) {
     int r = big ? NUM_R_BIG : NUM_R, size = big ? NUM_BIG : NUM_SMALL;
     // Dark gray is too faint on white; the palette has nothing between it and black.
     GColor color = big || theme_light() ? GColorWhite : GColorLightGray;
-    if (g_settings.ring == RING_ROMAN) {
+    bool roman = g_settings.ring == RING_ROMAN;
+    snprintf(buf, sizeof(buf), "%d", h);
+    if (ring_hides_text(ctx, a, r, roman ? ROMAN[h - 1] : buf, size)) {
+      continue;
+    }
+    if (roman) {
       // Along the dial, feet to the center: upright, "VIII" would run into the ticks.
       ring_text(ctx, ROMAN[h - 1], c, a, r, size, color);
     } else {
-      snprintf(buf, sizeof(buf), "%d", h);
       text_draw(ctx, buf, ring_point(c, a, r), size, color);
     }
   }
@@ -464,6 +548,60 @@ static void draw_cache(GContext *ctx) {
   graphics_release_frame_buffer(ctx, fb);
 }
 
+#if defined(RING_COMP) || !defined(LITE)
+// Text and the time zone need their place's string, the date its format, the
+// countdown both; the rest draw from what they measure.
+static void place_draw(GContext *ctx, ComplicationId id, const char *text, int zone, const Slot *s) {
+  if (id == COMP_CUSTOM) {
+    comp_custom_draw(ctx, s, text);
+  } else if (id == COMP_ZONE) {
+    comp_zone_draw(ctx, s, zone, text);
+  } else if (id == COMP_CALENDAR) {
+    comp_date_draw(ctx, s, zone);
+  } else if (id == COMP_COUNTDOWN) {
+    comp_countdown_draw(ctx, s, zone, text);
+  } else {
+    complication_draw(id, ctx, s);
+  }
+}
+#endif
+
+#if defined(RING_COMP)
+// The ring complication's slot, `half` either side of 12.
+static Slot ring_slot(GPoint c, const Track *t, int32_t half) {
+  return (Slot){ .center = c, .radius = t->r, .thickness = COMP_T, .a0 = -half, .a1 = half, .c0 = -half, .c1 = half, .along = true, .ring = true };
+}
+
+static void ring_place_draw(GContext *ctx, const Slot *s) {
+  place_draw(ctx, g_settings.ring_slot, g_settings.ring_text, g_settings.ring_zone, s);
+}
+
+// Text gets up to half the ring, a bar or gauge a third: measured in the first,
+// in the second if it drew an arc. Its slot into *s; returns how far either side
+// of 12 it hides the ring: what it reaches, a gap more, the ends between ticks.
+static int32_t ring_layout(GContext *ctx, GPoint c, const Track *t, Slot *s) {
+  int32_t reach = 0;
+  for (int span = 180; span >= 120; span -= 60) {
+    bool arc;
+    *s = ring_slot(c, t, DEG(span / 2));
+    draw_measure_begin(c);
+    ring_place_draw(ctx, s);
+    reach = draw_measure_end(&arc);
+    if (!arc) {
+      break;
+    }
+  }
+  if (!reach) {
+    return 0;  // nothing to show: an empty text
+  }
+  int32_t gap = reach + COMP_GAP * PX_ANGLE / t->r;
+  if (t->step) {
+    gap = (gap + t->step / 2 + t->step - 1) / t->step * t->step - t->step / 2;
+  }
+  return gap;
+}
+#endif
+
 #if !defined(LITE)
 // Which corner of a run, first to last clockwise, shows its complication: the
 // one at its left end, else at its bottom. config.js runs() too.
@@ -476,21 +614,6 @@ static int run_owner(int first, int last) {
   return first == SLOT_POS_BR || first == SLOT_POS_BL ? first : last;
 }
 
-// Text and the time zone need their corner's string, the date its format, the
-// countdown both; the rest draw from what they measure.
-static void corner_draw(GContext *ctx, int i, const Slot *s) {
-  if (g_settings.slots[i] == COMP_CUSTOM) {
-    comp_custom_draw(ctx, s, g_settings.slot_text[i]);
-  } else if (g_settings.slots[i] == COMP_ZONE) {
-    comp_zone_draw(ctx, s, g_settings.zone[i], g_settings.slot_text[i]);
-  } else if (g_settings.slots[i] == COMP_CALENDAR) {
-    comp_date_draw(ctx, s, g_settings.zone[i]);
-  } else if (g_settings.slots[i] == COMP_COUNTDOWN) {
-    comp_countdown_draw(ctx, s, g_settings.zone[i], g_settings.slot_text[i]);
-  } else {
-    complication_draw(g_settings.slots[i], ctx, s);
-  }
-}
 #endif
 
 static void draw_face(GContext *ctx, GRect b, GPoint c) {
@@ -512,6 +635,7 @@ static void draw_face(GContext *ctx, GRect b, GPoint c) {
     };
     at[i].c0 = at[i].a0;
     at[i].c1 = at[i].a1;
+    at[i].along = PBL_IF_ROUND_ELSE(true, false);  // round: no screen corners to sit in
   }
   // Joined corners are one run, clockwise from the first whose gap before it is
   // open, drawn as one slot with its owner's complication.
@@ -551,12 +675,29 @@ static void draw_face(GContext *ctx, GRect b, GPoint c) {
         s.a1 = DEG(540) - (COMP_GAP + COMP_T / 2) * (TRIG_MAX_ANGLE * 10 / 63) / COMP_R;
       }
     }
-    corner_draw(ctx, own, &s);
+    place_draw(ctx, g_settings.slots[own], g_settings.slot_text[own], g_settings.zone[own], &s);
   }
 #endif
 
   ring_shape(SQUARE ? RING_OUT : 0, b.size.w / 2 - 2, b.size.h / 2 - 2, SQUARE_RC);
+  // The ring complication: measured first, the dial's numerals under it left
+  // out, its band cleared, then drawn over it.
+#if defined(RING_COMP)
+  Track t = track();
+  Slot ring;
+  s_gap = g_settings.ring_slot ? ring_layout(ctx, c, &t, &ring) : 0;
+#endif
   draw_dial(ctx, c);
+#if defined(RING_COMP)
+  if (s_gap) {
+    if (t.out > t.in) {
+      ring_sector(ctx, c, t.out, t.out - t.in, -s_gap, s_gap, t.fill);
+    }
+    theme_on(t.on_band ? t.fill : GColorClear);
+    ring_place_draw(ctx, &ring);
+    theme_on(GColorClear);
+  }
+#endif
   draw_zoom(c, reach().center * 100 / INNER_R);
   center_draw(ctx, c);
   draw_zoom(c, 100);
@@ -572,7 +713,7 @@ static uint32_t face_stamp(const struct tm *t) {
   for (int i = 0; i < CENTER_POS_COUNT; i++) {
     stamp = stamp * 31 + complication_stamp(g_settings.center[i], t);
   }
-  return stamp;
+  return stamp * 31 + complication_stamp(g_settings.ring_slot, t);
 }
 
 static void update_proc(Layer *layer, GContext *ctx) {
@@ -790,22 +931,23 @@ static void subscribe_ticks(void) {
   }
 }
 
-// Every corner and subdial, in g_settings.zone order: its complication, its
-// COMP_CUSTOM text or COMP_ZONE name, and its COMP_ZONE offset, COMP_CALENDAR format or COMP_COUNTDOWN day.
-#define PLACE(key, text_key, zone_key, id, text) \
-  { MESSAGE_KEY_##key, MESSAGE_KEY_##text_key, MESSAGE_KEY_##zone_key, &g_settings.id, g_settings.text, sizeof(g_settings.text) }
+// Every corner, subdial and the ring: its complication, its COMP_CUSTOM text or
+// COMP_ZONE name, and its COMP_ZONE offset, COMP_CALENDAR format or COMP_COUNTDOWN day.
+#define PLACE(key, text_key, zone_key, id, text, zone) \
+  { MESSAGE_KEY_##key, MESSAGE_KEY_##text_key, MESSAGE_KEY_##zone_key, &g_settings.id, g_settings.text, sizeof(g_settings.text), &g_settings.zone }
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
   if (!weather_handle_message(iter) && !api_handle_message(iter)) {
-    const struct { uint32_t key, text_key, zone_key; uint8_t *id; char *text; size_t size; } places[] = {
-      PLACE(SLOT_TL, TEXT_TL, ZONE_TL, slots[SLOT_POS_TL], slot_text[SLOT_POS_TL]),
-      PLACE(SLOT_TR, TEXT_TR, ZONE_TR, slots[SLOT_POS_TR], slot_text[SLOT_POS_TR]),
-      PLACE(SLOT_BR, TEXT_BR, ZONE_BR, slots[SLOT_POS_BR], slot_text[SLOT_POS_BR]),
-      PLACE(SLOT_BL, TEXT_BL, ZONE_BL, slots[SLOT_POS_BL], slot_text[SLOT_POS_BL]),
-      PLACE(CENTER_T, TEXT_T, ZONE_T, center[CENTER_POS_T], center_text[CENTER_POS_T]),
-      PLACE(CENTER_L, TEXT_L, ZONE_L, center[CENTER_POS_L], center_text[CENTER_POS_L]),
-      PLACE(CENTER_R, TEXT_R, ZONE_R, center[CENTER_POS_R], center_text[CENTER_POS_R]),
-      PLACE(CENTER_B, TEXT_B, ZONE_B, center[CENTER_POS_B], center_text[CENTER_POS_B]),
+    const struct { uint32_t key, text_key, zone_key; uint8_t *id; char *text; size_t size; int16_t *zone; } places[] = {
+      PLACE(SLOT_TL, TEXT_TL, ZONE_TL, slots[SLOT_POS_TL], slot_text[SLOT_POS_TL], zone[0]),
+      PLACE(SLOT_TR, TEXT_TR, ZONE_TR, slots[SLOT_POS_TR], slot_text[SLOT_POS_TR], zone[1]),
+      PLACE(SLOT_BR, TEXT_BR, ZONE_BR, slots[SLOT_POS_BR], slot_text[SLOT_POS_BR], zone[2]),
+      PLACE(SLOT_BL, TEXT_BL, ZONE_BL, slots[SLOT_POS_BL], slot_text[SLOT_POS_BL], zone[3]),
+      PLACE(CENTER_T, TEXT_T, ZONE_T, center[CENTER_POS_T], center_text[CENTER_POS_T], zone[4]),
+      PLACE(CENTER_L, TEXT_L, ZONE_L, center[CENTER_POS_L], center_text[CENTER_POS_L], zone[5]),
+      PLACE(CENTER_R, TEXT_R, ZONE_R, center[CENTER_POS_R], center_text[CENTER_POS_R], zone[6]),
+      PLACE(CENTER_B, TEXT_B, ZONE_B, center[CENTER_POS_B], center_text[CENTER_POS_B], zone[7]),
+      PLACE(SLOT_RING, TEXT_RING, ZONE_RING, ring_slot, ring_text, ring_zone),
     };
     Tuple *t;
     for (unsigned i = 0; i < ARRAY_LENGTH(places); i++) {
@@ -816,7 +958,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
         strncpy(places[i].text, t->value->cstring, places[i].size - 1);
       }
       if ((t = dict_find(iter, places[i].zone_key))) {
-        g_settings.zone[i] = t->value->int32;
+        *places[i].zone = t->value->int32;
       }
     }
     if ((t = dict_find(iter, MESSAGE_KEY_SECONDS))) {
@@ -926,7 +1068,7 @@ int main(void) {
   connection_service_subscribe((ConnectionHandlers) { .pebble_app_connection_handler = connection_handler });
   app_message_register_inbox_received(inbox_received);
   app_message_register_outbox_failed(outbox_failed);
-  app_message_open(512, 64);  // settings with all 8 texts: ~440 bytes
+  app_message_open(INBOX, 64);
 
   app_event_loop();
   tick_timer_service_unsubscribe();

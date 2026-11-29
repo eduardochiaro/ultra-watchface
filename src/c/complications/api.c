@@ -108,7 +108,7 @@ static void six_bands(Band six[6], GColor ink) {
 
 // Bar: like rain, the header where its icon goes. Gauge: like temperature,
 // "HEAD value". Text: like the countdown, the value along the arc and the
-// header curved beside it, toward the corner; gabbro has no room there: "HEAD value".
+// header curved beside it, toward the corner; along a slot there is no room there: "HEAD value".
 void comp_api_draw(GContext *ctx, const Slot *s, int i) {
   const Api *a = &s_api[i];
   char buf[sizeof(a->name) + sizeof(a->text)];
@@ -123,10 +123,10 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i) {
   } else if (a->type == API_BAR) {
     comp_fill_gauge(ctx, s, a->pct, ink, COMP_TRACK, api_text(a), a->name);
   } else {
-#if !defined(PBL_PLATFORM_GABBRO)
-    snprintf(buf, sizeof(buf), "%s", api_text(a));
-    text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
-#endif
+    if (!SLOT_ALONG(s)) {
+      snprintf(buf, sizeof(buf), "%s", api_text(a));
+      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
+    }
     // A long one (an event's name) cut short rather than too small to read. Joined
     // corners: centered on the whole run, not its owner's corner, to use all of it.
     int size = comp_clip(ctx, buf, COMP_TEXT + 2, COMP_TEXT, slot_len(s));

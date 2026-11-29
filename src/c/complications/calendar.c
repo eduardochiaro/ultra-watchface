@@ -3,17 +3,8 @@
 #include "../lang.h"
 
 // Yesterday, today and tomorrow as boxes along the arc, left to right, with
-// the weekday outside. Today is in light red, the others gray. Gabbro has no
-// room beside the arc: the weekday leads the boxes, "WED 30 1 2".
-
-// Box centers apart and half a box, in % of the arc the boxes get.
-#if defined(PBL_PLATFORM_GABBRO)
-#define BOX_STEP 34
-#define BOX_HALF 14
-#else
-#define BOX_STEP 22
-#define BOX_HALF 9
-#endif
+// the weekday outside. Today is in light red, the others gray. Along a slot
+// there is no room beside the arc: the weekday leads the boxes, "WED 30 1 2".
 
 static void corner_calendar(GContext *ctx, const Slot *slot) {
   time_t now = time(NULL);
@@ -22,19 +13,23 @@ static void corner_calendar(GContext *ctx, const Slot *slot) {
   b.a0 = b.c0;  // the boxes stay in the corner's arc when it is joined
   b.a1 = b.c1;
   int left = slot_left_end(&b);
-#if defined(PBL_PLATFORM_GABBRO)
-  comp_end_label(ctx, &b, left, wday);
-#else
-  text_draw_along(ctx, wday, slot_mid(slot, COMP_THUMB + 2), slot->center, COMP_TEXT + 2, GColorWhite);
-#endif
+  // Box centers apart and half a box, in % of the arc the boxes get.
+  int step = 22, half = 9;
+  if (SLOT_ALONG(&b)) {
+    comp_end_label(ctx, &b, left, wday);
+    step = 34;
+    half = 14;
+  } else {
+    text_draw_along(ctx, wday, slot_mid(slot, COMP_THUMB + 2), slot->center, COMP_TEXT + 2, GColorWhite);
+  }
   b.thickness = COMP_TEXT + 5;
   GColor ink = ink_on(GColorSunsetOrange);  // today's digits
   for (int d = -1; d <= 1; d++) {
     time_t day = now + d * SECONDS_PER_DAY;
     char buf[3];
     snprintf(buf, sizeof(buf), "%d", localtime(&day)->tm_mday);
-    int pct = 50 + (left ? -d : d) * BOX_STEP;
-    slot_box(ctx, &b, pct - BOX_HALF, pct + BOX_HALF, 2, d ? GColorDarkGray : GColorMelon);
+    int pct = 50 + (left ? -d : d) * step;
+    slot_box(ctx, &b, pct - half, pct + half, 2, d ? GColorDarkGray : GColorMelon);
     text_draw_along(ctx, buf, slot_point(&b, pct, 0), b.center, COMP_TEXT, d ? GColorLightGray : ink);
   }
 }
@@ -138,8 +133,8 @@ static struct tm *today(void) {
 
 // DATE_CALENDAR: the boxes. The rest: text along the arc, like the Text
 // complication, "OCT 6", "6/10/2026". The full date has its month in full, and
-// the weekday beside the arc, where the calendar's is; gabbro has no room
-// there: one line, "TUE 6 OCTOBER".
+// the weekday beside the arc, where the calendar's is; along a slot there is
+// no room there: one line, "TUE 6 OCTOBER".
 void comp_date_draw(GContext *ctx, const Slot *s, int format) {
   if (format <= DATE_CALENDAR || format >= DATE_COUNT) {  // or a time zone's offset, left in the place
     corner_calendar(ctx, s);
@@ -149,15 +144,15 @@ void comp_date_draw(GContext *ctx, const Slot *s, int format) {
   date_parts(format, today(), head, value, low);
   const char *sep = format == DATE_NUMERIC ? "/" : " ";
   snprintf(buf, sizeof(buf), "%s%s%s%s%s", head, head[0] ? sep : "", value, low[0] ? sep : "", low);
-  if (format == DATE_FULL) {
-#if defined(PBL_PLATFORM_GABBRO)
+  if (format == DATE_FULL && SLOT_ALONG(s)) {
     snprintf(buf, sizeof(buf), "%s %s %s", head, value, words()->months[today()->tm_mon]);
-#else
+  } else if (format == DATE_FULL) {
     snprintf(buf, sizeof(buf), "%s %s", value, words()->months[today()->tm_mon]);
     text_draw_along(ctx, head, slot_mid(s, COMP_THUMB + 2), s->center, COMP_TEXT + 2, GColorWhite);
-#endif
   }
-  text_draw_along(ctx, buf, slot_mid(s, 0), s->center, comp_fit(ctx, buf, COMP_TEXT + 2, slot_len(s)), GColorWhite);
+  char fit[sizeof(buf)];
+  int size = comp_fit_text(ctx, s, fit, sizeof(fit), buf, COMP_TEXT + 2, slot_len(s));
+  text_draw_along(ctx, fit, slot_mid(s, 0), s->center, size, GColorWhite);
 }
 
 // DATE_CALENDAR: the page. The rest, no ring: the first part small in red (the
@@ -225,17 +220,17 @@ static int progress(ComplicationId id, char name[DATE_PART]) {
 }
 
 // A bar like humidity's, its name curved by its middle, where a band's value
-// is. Gabbro has no room beside the arc: the name leads, like an icon.
+// is. Along a slot there is no room beside the arc: the name leads, like an icon.
 static void progress_draw(GContext *ctx, const Slot *s, ComplicationId id) {
   char name[DATE_PART], buf[16];
   int pct = progress(id, name);
   snprintf(buf, sizeof(buf), "%d" CORNER_PCT, pct);
-#if defined(PBL_PLATFORM_GABBRO)
-  comp_fill_gauge(ctx, s, pct, GColorChromeYellow, COMP_TRACK, buf, name);
-#else
+  if (SLOT_ALONG(s)) {
+    comp_fill_gauge(ctx, s, pct, GColorChromeYellow, COMP_TRACK, buf, name);
+    return;
+  }
   comp_fill_gauge(ctx, s, pct, GColorChromeYellow, COMP_TRACK, buf, NULL);
   text_draw_along(ctx, name, slot_mid(s, COMP_THUMB), s->center, COMP_TEXT + 2, GColorWhite);
-#endif
 }
 
 static void center_progress_draw(GContext *ctx, GPoint c, ComplicationId id) {

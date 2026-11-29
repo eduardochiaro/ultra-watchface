@@ -168,7 +168,7 @@ function start(changed) {
   if (typeof Pebble.subscribeToSource !== 'function') {
     return;
   }
-  var settings = config.savedSettings(), places = config.CORNERS.concat(config.CENTERS);
+  var settings = config.savedSettings(), places = config.PLACES;
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
   var words = i18n.FACE[i18n.langCode(settings.LANG, watch && watch.language)];
   settings.PLUGINS.forEach(function (p, i) {
