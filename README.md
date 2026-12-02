@@ -4,7 +4,7 @@ An analog watchface for Pebble with eight complications you choose yourself. Fou
 
 Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Time, Time Round, Pebble 2 and Pebble 2 Duo with the four subdials, the dial filling the screen.
 
-- **Eight slots, your pick.** Steps, distance, calories, active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, or a value from any JSON API.
+- **Eight slots, your pick.** Steps, distance, calories, active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, a value from any JSON API, or a reading from any plugin in the Pebble app (the next calendar event, the phone's battery and more).
 - **Joined corners.** Let one corner's bar run on into its neighbor: one long gauge across the top or bottom, or, on the Round 2, up a side or all the way round.
 - **Five color schemes.** Black, White, two monochromes, or Accent: any background and accent from the watch's 64 colors.
 - **Seven rings.** Default, Minimal, Sport, Chronograph, Roman, Tachymeter or Compass, the banded ones in a color you pick.
@@ -68,13 +68,14 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 | Time zone | Pick **Time zone** in any slot, then its zone under it. Every slot showing one has its own. |
 | Hours, minutes, seconds | Subdials only: pick **Hours**, **Minutes** or **Seconds**, then with or without the leading zero under it. Seconds are in the accent color and show "--" while the seconds hand is off. |
 | AM/PM | Subdials only: AM or PM, in either clock style. |
-| Date | Pick **Date** in any slot, then its format under it: Calendar (yesterday, today and tomorrow in a corner, a tear-off page in a subdial), Weekday and day (TUE 6), Month and day (OCT 6), Full date (TUE over 6 OCTOBER in a corner, TUE 6 OCT in a subdial), Numeric (6/10/2026; month first with °F and miles), Week number (ISO from Monday; from Sunday or Saturday, week 1 is the one 1 January is in), Day of year or Year. Every slot showing one has its own. |
+| Date | Pick **Date** in any slot, then its format under it: Calendar (yesterday, today and tomorrow in a corner, five days from yesterday along the ring (three on the Pebble 2 and 2 Duo, weekday and all centered), a tear-off page in a subdial), Weekday and day (TUE 6), Month and day (OCT 6), Full date (TUE over 6 OCTOBER in a corner, TUE 6 OCT in a subdial), Numeric (6/10/2026; month first with °F and miles), Week number (ISO from Monday; from Sunday or Saturday, week 1 is the one 1 January is in), Day of year or Year. Every slot showing one has its own. |
 | Days until / since | Pick **Days until / since** in any slot, then its date and a name under it: "64 DAYS LEFT" before the date, "3 DAYS AGO" after. The name (up to 12 characters in a corner, 4 in a subdial) goes beside the arc or above the count. |
 | Text | Pick **Text** in any slot to show your own label: up to 12 characters in a corner, 40 along the ring (a longer one ends in "..."), 4 in a subdial. Accented letters count twice; one the watch font lacks loses its accent ("Ł" is "L"). |
 | Custom complications | Show a value from any JSON API. Create up to 8, then pick them in any corner or subdial. See below. |
+| Plugins | Show a reading from a plugin installed in the Pebble app 2.0 or later. Create up to 8, then pick them in any corner, subdial or the ring. See below. |
 | Color scheme | Black, White, White on black, Black on white, or Accent. Accent adds a background and an accent color picker. On the Pebble 2 and 2 Duo: White on black or Black on white. |
 | Ring | Default, Minimal (ticks only, no numerals), Sport (a white band of minute numerals over an accent ring), Chronograph (the white band alone, black on white, hours 1 to 12), Roman (Default with its hours in Roman numerals, turned along the dial), Tachymeter (seconds ticks around a colored band of 10 to 60, a dot between each) or Compass (a compass bezel: N, E, S, W and the degrees between, 30 to 330, on a band; it is fixed and does not turn to north). Minimal, Sport, Chronograph, Tachymeter and Compass leave a larger center: the subdials grow to fill it and the hands run longer. Sport, Chronograph, Tachymeter and Compass take a band color; ticks and numerals turn black or white to stay readable on it. Tachymeter's band follows the seconds color until it has its own. Picking a color scheme resets it. On the Pebble Time, Pebble 2 and 2 Duo, **Rectangular** makes the ring follow the screen's edge, its numerals upright; the subdials stay round. |
-| Ring complication | A complication along the top of the ring, centered on 12, from the same list as the corners. Text takes only the room it needs, up to half the ring, cut short with "..." past that; a bar or gauge takes a third, its icon and value leading it on one curved line. The ring under it steps aside: Default and Roman leave out the numerals there, Minimal its ticks; on Sport, Chronograph, Tachymeter and Compass the band keeps its color and loses its ticks and numerals, and the complication's text and icons turn black or white to read on it. Time 2, Round 2, Pebble 2 and 2 Duo. |
+| Ring complication | A complication along the top of the ring, centered on 12, from the same list as the corners. Text takes only the room it needs, up to half the ring, cut short with "..." past that; a bar or gauge takes a third, its icon and value leading it on one curved line. The ring under it steps aside: Default and Roman leave out the numerals there, Minimal its ticks; on Sport, Chronograph, Tachymeter and Compass the band keeps its color and loses its ticks and numerals, and the complication's text and icons turn black or white to read on it. With **Rectangular** it runs flat along the top edge. Time 2, Round 2, Pebble 2 and 2 Duo. |
 | Hands | Line, Bar, Outline, Pointer, Sword or Dauphine for the hour and minute hands, or None to hide them (the seconds hand has its own switch), and a color each for the hour, minute and seconds hands. The seconds color is also the 12, 3, 6 and 9 notches'. Picking a color scheme resets the colors; picking an accent resets the seconds color. |
 | Weather | **Refresh every** 15 or 30 minutes, 1, 2 or 3 hours. **Location**: the phone's, or search a city and pick it; weather, air quality, sun times and the Location complication are then that city's, and the phone's position is not asked. |
 | Language | Auto (the watch's language), English, French, German, Dutch, Italian or Spanish: the face's words (weekdays, months, conditions, captions, compass points) and the settings page. The city search answers in it too. |
@@ -113,7 +114,24 @@ Limits:
 - When a refresh fails the last value stays; `--` only shows if the first request fails.
 - Two complications on the same URL make two requests.
 
+### Plugin complications
+Each one shows a reading from a plugin in the Pebble app 2.0 or later: the built-in Calendar's next event, the phone's battery, the music playing (Android), or any plugin you installed. The settings page lists what your phone has.
+
+| Field | What it does |
+| --- | --- |
+| Source | The plugin, then what it offers (`calendar / event`, `phone / phone_state`). |
+| Which one | For a source with a list, like calendar events: 1 is the first (the next event), 2 the one after. |
+| Title | The name in the pickers. Not shown on the watch. |
+| Header | Up to 5 characters. Fixed text, or a `{{reading}}` tag. Empty in a subdial centers the value. |
+| Type | Text, Bar, Gauge or Sections, the same as custom complications. Bar, gauge and sections need a number reading. |
+| Text | Text only. Fixed text and `{{reading}}` tags, up to 40 characters once filled in. Drag a tag from the list under the fields, or tap it. A reading that is a moment also has `{{reading:date}}` ("TUE 10") and `{{reading:time}}` ("10:00"): `{{starts_at:time}} {{name}}` is "10:00 Standup". |
+| Reading, Min, Max | Bar, gauge and sections: the number reading, and its range. Leave Min and Max empty for the plugin's own, or type a number or a `{{reading}}`. |
+| Color | As for custom complications. |
+
+The Pebble app sends a reading when it changes; nothing is polled. Without plugins (an older Pebble app), or before the first reading, it shows `--`.
+
 ### Good to know
+- The new Pebble app asks once for what Ultra uses: the internet (only the weather, air quality and place-name services), your location, health and calendar. A custom complication's site is asked about the first time it is fetched; until you allow it, it shows `--`.
 - Weather, rain, humidity, wind, air quality, UV, pressure, elevation, location and sunrise/sunset need location access for the Pebble app and a connection to your phone.
 - Calories come as a total (active and resting, so it grows even with no steps) or active only.
 - **Week** shows the week as seven sections from the day it starts on, lit up to today, with the weekday and the day. **Progress** is a bar of how much of the year, month, week (from the day it starts on) or day is gone.

@@ -400,20 +400,6 @@ static void draw_dial(GContext *ctx, GPoint c) {
   ring_circle(ctx, c, DIAL_R + 4, 1, GColorDarkGray);
 }
 
-// A step darker per channel: the dauphine hand's shaded facet.
-static GColor shade(GColor c) {
-  if (c.r) {
-    c.r--;
-  }
-  if (c.g) {
-    c.g--;
-  }
-  if (c.b) {
-    c.b--;
-  }
-  return c;
-}
-
 // Hour or minute hand, `len` px long. `width` is the plain line's.
 static void draw_hand(GContext *ctx, GPoint c, int32_t angle, int len, int width, GColor color) {
   if (g_settings.hands == HANDS_LINE) {
@@ -567,9 +553,14 @@ static void place_draw(GContext *ctx, ComplicationId id, const char *text, int z
 #endif
 
 #if defined(RING_COMP)
-// The ring complication's slot, `half` either side of 12.
-static Slot ring_slot(GPoint c, const Track *t, int32_t half) {
-  return (Slot){ .center = c, .radius = t->r, .thickness = COMP_T, .a0 = -half, .a1 = half, .c0 = -half, .c1 = half, .along = true, .ring = true };
+// The rectangular ring's top is straight: there the ring complication's slot is
+// an arc of a circle this big, its top on the band at 12, flat to a px across it.
+// ponytail: INT_TO_FIXED(r) * TRIG_MAX_RATIO must fit an int32: r 2040 at most.
+#define FLAT_R 1500
+
+// The ring complication's slot: `r` px from `c`, `half` either side of 12.
+static Slot ring_slot(GPoint c, int r, int32_t half) {
+  return (Slot){ .center = c, .radius = r, .thickness = COMP_T, .a0 = -half, .a1 = half, .c0 = -half, .c1 = half, .along = true, .ring = true };
 }
 
 static void ring_place_draw(GContext *ctx, const Slot *s) {
@@ -577,14 +568,27 @@ static void ring_place_draw(GContext *ctx, const Slot *s) {
 }
 
 // Text gets up to half the ring, a bar or gauge a third: measured in the first,
-// in the second if it drew an arc. Its slot into *s; returns how far either side
-// of 12 it hides the ring: what it reaches, a gap more, the ends between ticks.
-static int32_t ring_layout(GContext *ctx, GPoint c, const Track *t, Slot *s) {
+// in the second if it drew an arc. On the rectangular ring (`screen` its size),
+// all of the flat top for both: shorter than a third of the round one. Its slot into *s; returns how far either
+// side of 12 it hides the ring: what it reaches, a gap more, the ends between ticks.
+static int32_t ring_layout(GContext *ctx, GPoint c, const Track *t, Slot *s, GSize screen) {
+  GPoint at = c;
+  int r = t->r, hh = screen.h / 2 - 2;  // ring_shape()'s
+  int32_t spans[2] = { DEG(90), DEG(60) };
+  if (SQUARE) {
+    // The centerline's inset from the ring's edge, the screen's here: half a
+    // calendar box at least, or Minimal's (2px) would put half of it off screen.
+    int in = RING_OUT - t->r > (COMP_TEXT + 5) / 2 ? RING_OUT - t->r : (COMP_TEXT + 5) / 2;
+    int rc = SQUARE_RC - in > 4 ? SQUARE_RC - in : 4;  // ring_rect()'s corner there
+    at = GPoint(c.x, c.y - (hh - in) + FLAT_R);
+    r = FLAT_R;
+    spans[0] = spans[1] = (screen.w / 2 - 2 - in - rc) * PX_ANGLE / FLAT_R;
+  }
   int32_t reach = 0;
-  for (int span = 180; span >= 120; span -= 60) {
+  for (int i = 0; i < 2; i++) {
     bool arc;
-    *s = ring_slot(c, t, DEG(span / 2));
-    draw_measure_begin(c);
+    *s = ring_slot(at, r, spans[i]);
+    draw_measure_begin(at);
     ring_place_draw(ctx, s);
     reach = draw_measure_end(&arc);
     if (!arc) {
@@ -595,6 +599,12 @@ static int32_t ring_layout(GContext *ctx, GPoint c, const Track *t, Slot *s) {
     return 0;  // nothing to show: an empty text
   }
   int32_t gap = reach + COMP_GAP * PX_ANGLE / t->r;
+  if (SQUARE) {
+    // Its px either side, as seen from c at the band's inner edge (no band: the
+    // text's), the nearest what it covers comes: wider there than further out.
+    int near = hh - (RING_OUT - (t->out > t->in ? t->in : t->r - COMP_TEXT));
+    gap = atan2_lookup(reach * FLAT_R / PX_ANGLE + COMP_GAP, near);
+  }
   if (t->step) {
     gap = (gap + t->step / 2 + t->step - 1) / t->step * t->step - t->step / 2;
   }
@@ -685,7 +695,7 @@ static void draw_face(GContext *ctx, GRect b, GPoint c) {
 #if defined(RING_COMP)
   Track t = track();
   Slot ring;
-  s_gap = g_settings.ring_slot ? ring_layout(ctx, c, &t, &ring) : 0;
+  s_gap = g_settings.ring_slot ? ring_layout(ctx, c, &t, &ring, b.size) : 0;
 #endif
   draw_dial(ctx, c);
 #if defined(RING_COMP)

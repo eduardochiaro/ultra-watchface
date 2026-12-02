@@ -641,6 +641,29 @@ svg = screen();
 assert.ok(/>Llanfair[^<]*\.\.\.<\/text>/.test(svg) && svg.indexOf(longPlace) < 0, 'ring: a long text cut short with ...');
 load({ settings: { SLOT_TL: 36 }, weather: { LOCATION: longPlace }, platform: 'emery' });
 assert.ok(screen().indexOf('>' + longPlace + '</text>') > 0, 'corner: still shrunk, not cut');
+// Measured, then drawn with the same slot: a draw that trims it (weather's icon and text) still has the whole ring
+load({ settings: { SLOT_RING: 12 }, weather: { CONDITION: 2 }, platform: 'emery' });
+assert.ok(screen().indexOf('>PT CLOUDY</text>') > 0, 'ring weather: its conditions, not trimmed away');
+// Calendar on a band: the other days' boxes the band a shade darker (gray would be solid ink); today's in melon
+load({ settings: { SLOT_RING: 6, RING: 2 }, platform: 'gabbro' });
+svg = screen();
+assert.ok((svg.match(/stroke="#ffaaaa" stroke-width="16"/gi) || []).length === 1 && (svg.match(/stroke="#aaaaaa" stroke-width="16"/gi) || []).length === 4, 'ring calendar on the white sport band: light gray boxes, today melon');
+load({ settings: { SLOT_RING: 6, RING: 2, BAND_COLOR: 0xE9 }, platform: 'gabbro' });
+assert.ok((screen().match(/stroke="#ffffaa" stroke-width="16"/gi) || []).length === 4, 'a light band whose darker shade would be dark: a shade lighter, its black digits still read');
+load({ settings: { SLOT_RING: 6, RING: 2 }, platform: 'diorite' });
+var days = (screen().match(/<text font-size="[\d.]+" fill="#000000">\d+<\/text>/g) || []).map(function (t) { return Number(/font-size="([\d.]+)"/.exec(t)[1]); });
+assert.ok(days.length === 3 && days[1] > days[0] && days[0] === days[2], 'black and white band, lite: three days, no boxes, today larger instead');
+load({ settings: { SLOT_RING: 6 }, platform: 'emery' });
+svg = screen();
+assert.ok((svg.match(/stroke="#555555" stroke-width="13"/gi) || []).length === 4 && (svg.match(/stroke="#ffaaaa" stroke-width="13"/gi) || []).length === 1, 'ring calendar: five days, yesterday on, today in melon');
+var todayBox = /d="M([\d.]+) ([\d.]+)A[\d.]+ [\d.]+ 0 0 1 ([\d.]+) ([\d.]+)" fill="none" stroke="#ffaaaa" stroke-width="13"/i.exec(svg);
+assert.ok(todayBox && Math.abs(Number(todayBox[1]) + Number(todayBox[3]) - 200) < 0.1 && Math.abs(todayBox[2] - todayBox[4]) < 0.1, 'ring calendar: today centered on 12');
+// The rectangular ring: flat along its top; lite: three days, the weekday and boxes together on 12, today right of it
+load({ settings: { SLOT_RING: 6, SQUARE: true }, platform: 'diorite' });
+svg = screen();
+var flatToday = /d="M([\d.]+) ([\d.]+)A1500 1500 0 0 1 ([\d.]+) ([\d.]+)" fill="none" stroke="#ffffff"/i.exec(svg);
+assert.ok(flatToday && Number(flatToday[1]) + Number(flatToday[3]) > 150 && Math.abs(flatToday[2] - flatToday[4]) < 0.5 && flatToday[2] < 30, 'rectangular ring, lite: today flat, right of 12, by the top');
+assert.ok((svg.match(/<text font-size="[\d.]+" fill="#[0-9a-f]{6}">\d+<\/text>/gi) || []).length === 3, 'rectangular ring, lite: yesterday to tomorrow');
 load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there' }, platform: 'basalt' });
 assert.ok(screen().indexOf('>Hello there</text>') < 0 && screen().indexOf('>12</text>') > 0 && els['ring-comp-row'].hidden, 'no ring on the Time');
 console.log('ok ring');

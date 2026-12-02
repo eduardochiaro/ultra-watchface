@@ -164,6 +164,10 @@ bool theme_light(void);
 GColor fixed(GColor c);
 // White or black, whichever reads on `fill` once both are themed.
 GColor ink_on(GColor fill);
+// A step darker per channel: the dauphine hand's shaded facet.
+GColor shade(GColor c);
+// `c` a step darker, or lighter where darker would need the other ink.
+GColor color_shade(GColor c);
 // Until theme_on(GColorClear), drawing is on `fill` (a ring's band): theme()
 // makes black that fill and the other grays its ink_on(), and anything else
 // that would come out the fill's own color the ink too. Text and icons are all

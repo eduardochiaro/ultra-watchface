@@ -5,10 +5,70 @@
 // Yesterday, today and tomorrow as boxes along the arc, left to right, with
 // the weekday outside. Today is in light red, the others gray. Along a slot
 // there is no room beside the arc: the weekday leads the boxes, "WED 30 1 2".
+// The ring: a corner's small boxes from yesterday to three days on, today's on 12;
+// fewer where they don't fit. The weekday starts as far left of 12 as the last
+// box ends right of it, the room between it and yesterday left open; a longer
+// one runs on further left. On the older watches (lite) to tomorrow, and the
+// whole of it, weekday to tomorrow, centered on 12 instead of today.
+
+#if defined(LITE)
+#define RING_AHEAD 1  // days after today
+#define RING_ALL 1    // the weekday and boxes together centered on 12
+#else
+#define RING_AHEAD 3
+#define RING_ALL 0
+#endif
+
+// Day `d` from today, its box from `from` to `to` % of *b.
+static void day_box(GContext *ctx, const Slot *b, int from, int to, int d, time_t now) {
+  time_t day = now + d * SECONDS_PER_DAY;
+  char buf[3];
+  snprintf(buf, sizeof(buf), "%d", localtime(&day)->tm_mday);
+  // On a ring's band its grays, its own color and all text go to the ink: a gray
+  // box there would be solid ink under ink digits. The other days' boxes are the
+  // band a shade darker instead (theme(black) is the band there; fixed, not themed).
+  // Today's in a color the band lacks; where it has none (black and white, mono),
+  // today's digits larger instead. Black and white: a gray box dithers under its
+  // digits; the other days bare, in white.
+  bool on = theme_is_on(), bw = PBL_IF_BW_ELSE(true, false);
+  bool box = d ? !bw : !on || !gcolor_equal(theme(GColorMelon), theme(GColorWhite));
+  if (box) {
+    GColor other = on ? fixed(color_shade(theme(GColorBlack))) : GColorDarkGray;
+    slot_box(ctx, b, from, to, 2, d ? other : GColorMelon);
+  }
+  GColor ink = d ? PBL_IF_BW_ELSE(GColorWhite, GColorLightGray) : ink_on(GColorSunsetOrange);
+  text_draw_along(ctx, buf, slot_point(b, (from + to) / 2, 0), b->center, !d && !box ? COMP_TEXT + 4 : COMP_TEXT, ink);
+}
+
+static void ring_calendar(GContext *ctx, const Slot *slot, const char *wday, time_t now) {
+  Slot b = *slot;  // centered on 12: its middle is today's
+  int left = slot_left_end(&b), w = 2 * COMP_TEXT, pitch = w + COMP_GAP;
+  int mid = slot_len(&b) / 2, ahead = clamp_i32((mid - w / 2 + COMP_GAP) / pitch, 1, RING_AHEAD);
+  int reach = w / 2 + ahead * pitch - COMP_GAP;  // 12 to the last box's end
+  int lead = text_width(ctx, wday, COMP_TEXT) + COMP_GAP + b.thickness / 2;
+  int shift = RING_ALL ? (w / 2 + pitch + lead - reach) / 2 : 0;
+  mid += shift;
+  int start = mid - w / 2 - pitch - lead;  // the weekday right before yesterday
+  Slot label = b;
+  slot_trim(&label, left, RING_ALL || start < mid - reach ? start : mid - reach);
+  comp_end_label(ctx, &label, left, wday);
+  b.thickness = COMP_TEXT + 5;
+  // Each box its own slot, `w` px long: placed to the pixel, not by whole %.
+  for (int d = -1; d <= ahead; d++) {
+    Slot k = b;
+    slot_trim(&k, left, mid - w / 2 + d * pitch);
+    slot_trim(&k, 100 - left, slot_len(&k) - w);
+    day_box(ctx, &k, 0, 100, d, now);
+  }
+}
 
 static void corner_calendar(GContext *ctx, const Slot *slot) {
   time_t now = time(NULL);
   const char *wday = words()->days[localtime(&now)->tm_wday];
+  if (slot->ring) {
+    ring_calendar(ctx, slot, wday, now);
+    return;
+  }
   Slot b = *slot;
   b.a0 = b.c0;  // the boxes stay in the corner's arc when it is joined
   b.a1 = b.c1;
@@ -23,14 +83,9 @@ static void corner_calendar(GContext *ctx, const Slot *slot) {
     text_draw_along(ctx, wday, slot_mid(slot, COMP_THUMB + 2), slot->center, COMP_TEXT + 2, GColorWhite);
   }
   b.thickness = COMP_TEXT + 5;
-  GColor ink = ink_on(GColorSunsetOrange);  // today's digits
   for (int d = -1; d <= 1; d++) {
-    time_t day = now + d * SECONDS_PER_DAY;
-    char buf[3];
-    snprintf(buf, sizeof(buf), "%d", localtime(&day)->tm_mday);
     int pct = 50 + (left ? -d : d) * step;
-    slot_box(ctx, &b, pct - half, pct + half, 2, d ? GColorDarkGray : GColorMelon);
-    text_draw_along(ctx, buf, slot_point(&b, pct, 0), b.center, COMP_TEXT, d ? GColorLightGray : ink);
+    day_box(ctx, &b, pct - half, pct + half, d, now);
   }
 }
 

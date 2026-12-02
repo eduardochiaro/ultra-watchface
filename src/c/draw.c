@@ -87,6 +87,32 @@ bool theme_light(void) {
   return color_light((GColor){ .argb = g_settings.bg });
 }
 
+GColor shade(GColor c) {
+  if (c.r) {
+    c.r--;
+  }
+  if (c.g) {
+    c.g--;
+  }
+  if (c.b) {
+    c.b--;
+  }
+  return c;
+}
+
+// shade(), unless by luma that turns a light color dark (or black stays black):
+// then a step lighter per channel, so the ink that reads on `c` still reads on it.
+GColor color_shade(GColor c) {
+  GColor d = shade(c);
+  if (!gcolor_equal(d, c) && color_light(d) == color_light(c)) {
+    return d;
+  }
+  d.r = c.r < 3 ? c.r + 1 : 3;
+  d.g = c.g < 3 ? c.g + 1 : 3;
+  d.b = c.b < 3 ? c.b + 1 : 3;
+  return d;
+}
+
 GColor ink_on(GColor fill) {
   // theme(Black) is light iff the scheme is: match it on a fill that isn't.
   return color_light(theme(fill)) == theme_light() ? GColorWhite : GColorBlack;
@@ -182,6 +208,16 @@ GPoint slot_mid(const Slot *s, int dr) {
 
 static int isqrt(int n);
 
+// The TRIG angle from 12 of (dx, dy), `r` px out. atan2_lookup() steps about
+// 0.3°, a px out to ~200: on the flat ring's 1500px circle near 12, the small
+// angle itself (tan x ~ x, off under 0.03% that close).
+static int32_t ray_angle(int dx, int dy, int r) {
+  if (dy < 0 && dx * 16 < r && -dx * 16 < r) {
+    return dx * PX_ANGLE / r;
+  }
+  return atan2_lookup(dx, -dy);
+}
+
 #if defined(RING_COMP)
 void draw_measure_begin(GPoint c) {
   s_measuring = true;
@@ -210,7 +246,7 @@ static inline void measure_span(int32_t a0, int32_t a1) {
 // Something `half` px either side of p, across the ray to it.
 static inline void measure_point(GPoint p, int half) {
   int dx = p.x - s_measure_c.x, dy = p.y - s_measure_c.y, r = isqrt(dx * dx + dy * dy);
-  int32_t a = atan2_lookup(dx, -dy), h = r ? half * PX_ANGLE / r : 0;
+  int32_t a = ray_angle(dx, dy, r), h = r ? half * PX_ANGLE / r : 0;
   measure_span(a - h, a + h);
 }
 
@@ -349,8 +385,20 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color) {
   fctx_deinit_context(&f);
 }
 
-// The outer edge in 7.5° chords, the inner one back.
+// The outer edge in 7.5° chords, the inner one back. Round: ring_band's own
+// radial fill, so its edges are the band's to the pixel and leave a ring
+// beside it whole (an antialiased path bled into Sport's accent ring).
 void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int32_t a1, GColor color) {
+  if (!s_sq_hw) {
+    GRect box = GRect(c.x - r, c.y - r, 2 * r + 1, 2 * r + 1);
+    graphics_context_set_fill_color(ctx, theme(color));
+    if (a0 < 0) {
+      graphics_fill_radial(ctx, box, GOvalScaleModeFitCircle, thickness, a0 + TRIG_MAX_ANGLE, TRIG_MAX_ANGLE);
+      a0 = 0;
+    }
+    graphics_fill_radial(ctx, box, GOvalScaleModeFitCircle, thickness, a0, a1);
+    return;
+  }
   FPoint o = FPointI(c.x, c.y);
   int n = 1 + (a1 - a0) * 48 / TRIG_MAX_ANGLE;
   FContext f;
@@ -411,9 +459,17 @@ void slot_arc(GContext *ctx, const Slot *s, int from_pct, int to_pct, GColor col
   fctx_deinit_context(&f);
 }
 
+// fctx_line_to along the arc `r` px out from `from` to `to`, in ~4px chords.
+static void arc_to(FContext *f, GPoint c, int32_t from, int32_t to, int r) {
+  int n = 1 + abs_i32(to - from) * r * 3 / (TRIG_MAX_ANGLE * 2);
+  for (int i = 1; i <= n; i++) {
+    fctx_line_to(f, fpolar(c, from + (to - from) * i / n, r));
+  }
+}
+
 // One antialiased fctx path: the four sides, each corner a curve pulled
-// toward the sharp corner. Sides are straight chords.
-// ponytail: chords sag <0.3px at box widths; sample the arcs if boxes grow.
+// toward the sharp corner. The long sides follow the arc: the ring's boxes
+// span 30° and more, too wide for one chord.
 void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GColor color) {
   int32_t a = slot_angle(s, from_pct), b = slot_angle(s, to_pct);
   if (a > b) { int32_t t = a; a = b; b = t; }
@@ -431,11 +487,11 @@ void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GCo
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   fctx_move_to(&f, fpolar(c, a + io, outer));
-  fctx_line_to(&f, fpolar(c, b - io, outer));
+  arc_to(&f, c, a + io, b - io, outer);
   fctx_curve_to(&f, fpolar(c, b, outer), fpolar(c, b, outer), fpolar(c, b, outer - r));
   fctx_line_to(&f, fpolar(c, b, inner + r));
   fctx_curve_to(&f, fpolar(c, b, inner), fpolar(c, b, inner), fpolar(c, b - ii, inner));
-  fctx_line_to(&f, fpolar(c, a + ii, inner));
+  arc_to(&f, c, b - ii, a + ii, inner);
   fctx_curve_to(&f, fpolar(c, a, inner), fpolar(c, a, inner), fpolar(c, a, inner + r));
   fctx_line_to(&f, fpolar(c, a, outer - r));
   fctx_curve_to(&f, fpolar(c, a, outer), fpolar(c, a, outer), fpolar(c, a + io, outer));
@@ -670,8 +726,8 @@ void text_draw(GContext *ctx, const char *txt, GPoint c, int size, GColor color)
 // ponytail: per-glyph widths, no kerning; fine for digits and %.
 void text_draw_along(GContext *ctx, const char *txt, GPoint c, GPoint center, int size,
                      GColor color) {
-  int dx = c.x - center.x, dy = c.y - center.y;
-  text_draw_arc(ctx, txt, center, atan2_lookup(dx, -dy), isqrt(dx * dx + dy * dy), size, color);
+  int dx = c.x - center.x, dy = c.y - center.y, r = isqrt(dx * dx + dy * dy);
+  text_draw_arc(ctx, txt, center, ray_angle(dx, dy, r), r, size, color);
 }
 
 void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int r, int size,
