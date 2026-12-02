@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0
+
+- **Fixed:** on the Pebble Time 2, a custom or plugin Bar's Header in a corner was drawn flat, where an icon goes; it now curves beside the bar like a Text's.
+
 ## 3.0.0
 
 - **Plugin complications:** show a reading from any plugin installed in the new Pebble app, in a corner or a subdial. Settings → Plugins takes up to 8: pick the plugin, its item and the reading, and which one when there are several ("1" is the first, like the next calendar event). The Header and Text are fixed text or `{{property}}` tags filled from that reading; drag a tag into a field, or tap it. `{{starts_at}}` over `{{name}}` is the next event. Needs the Pebble app 2.0 or later.

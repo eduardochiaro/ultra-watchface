@@ -111,7 +111,8 @@ static void six_bands(Band six[6], GColor ink) {
   }
 }
 
-// Bar: like rain, the header where its icon goes. Gauge: like temperature,
+// Bar: like rain, along a slot the header where its icon goes; in a corner
+// curved beside the arc, as Text's. Gauge: like temperature,
 // "HEAD value". Text: like the countdown, the value along the arc and the
 // header curved beside it, toward the corner; along a slot there is no room there: "HEAD value".
 void comp_api_draw(GContext *ctx, const Slot *s, int i) {
@@ -126,7 +127,12 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i) {
   } else if (a->type == API_GAUGE) {
     comp_range_draw(ctx, s, a->pct, a->min, a->max, buf, &ink.argb, 1);
   } else if (a->type == API_BAR) {
-    comp_fill_gauge(ctx, s, a->pct, ink, COMP_TRACK, api_text(a), a->name);
+    // Its header is a word, not an icon: beside the arc, curved like Text's,
+    // rather than upright in the corner where an icon goes.
+    if (!SLOT_ALONG(s)) {
+      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
+    }
+    comp_fill_gauge(ctx, s, a->pct, ink, COMP_TRACK, api_text(a), SLOT_ALONG(s) ? a->name : NULL);
   } else {
     if (!SLOT_ALONG(s)) {
       snprintf(buf, sizeof(buf), "%s", api_text(a));
