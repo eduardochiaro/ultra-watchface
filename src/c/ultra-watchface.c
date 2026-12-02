@@ -85,6 +85,13 @@
 #else
 #define INBOX 528
 #endif
+// The Time and Time Round, color on 64KB: health is read once a minute, not
+// subscribed to. Its events take 2KB of heap, fctx's antialiasing buffer all
+// but every byte left. No pulse on either; steps wake the face a minute late
+// at most, a shake at once.
+#if defined(PBL_PLATFORM_BASALT) || defined(PBL_PLATFORM_CHALK)
+#define HEALTH_POLL
+#endif
 #define CACHE_HEADROOM 4000   // bytes left free beside the face cache, and beside fctx
 #define LOW_BATTERY    20     // % and under, off the charger: no seconds hand
 #define SWEEP_MS       125    // a sweeping seconds hand's step: 8 a second, a 4 Hz movement's
@@ -842,12 +849,13 @@ static void health_handler(HealthEventType event, void *context) {
   s_steps = steps;
   // A walk is awake, whatever health says of sleep: its sleep can outlast a
   // still hour at a desk. Steps are counted a minute at a time, from the
-  // minute's first; a new day's 0 starts the count again.
+  // minute's first; the count is read before the next minute starts it again
+  // (read once a minute, it covers the minute gone). A new day's 0 starts it too.
+  bool walking = steps - s_base >= SAVER_WALK_STEPS;
   if (now - s_base_at >= 60 || steps < s_base) {
     s_base = steps;
     s_base_at = now;
   }
-  bool walking = steps - s_base >= SAVER_WALK_STEPS;
   bool pulse = event == HealthEventHeartRateUpdate && health_service_peek_current_value(HealthMetricHeartRateBPM) > 0;
   if (walking || ((moved || pulse) && !wearer_asleep())) {
     saver_stir();
@@ -863,6 +871,9 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
   s_tick_sec = t->tm_sec;
   s_tick_ms = ms;
   if (changed & MINUTE_UNIT) {
+#if defined(HEALTH_POLL)
+    health_handler(HealthEventMovementUpdate, NULL);
+#endif
     set_asleep(saver_idle());
     if (s_phone_behind) {
       tell_phone();
@@ -1075,7 +1086,7 @@ int main(void) {
   s_active_at = time(NULL);
   subscribe_ticks();
   subscribe_shake();
-#if defined(PBL_HEALTH)
+#if defined(PBL_HEALTH) && !defined(HEALTH_POLL)
   health_service_events_subscribe(health_handler, NULL);
 #endif
   connection_service_subscribe((ConnectionHandlers) { .pebble_app_connection_handler = connection_handler });
@@ -1087,7 +1098,7 @@ int main(void) {
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
   connection_service_unsubscribe();
-#if defined(PBL_HEALTH)
+#if defined(PBL_HEALTH) && !defined(HEALTH_POLL)
   health_service_events_unsubscribe();
 #endif
   window_destroy(s_window);

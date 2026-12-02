@@ -50,6 +50,23 @@ static void zoom_path(FContext *f) {
                             INT_TO_FIXED(s_pivot.y) - zoom(INT_TO_FIXED(s_pivot.y))));
 }
 
+// fctx_init_context, antialiased on color screens. That buffer is a byte a pixel
+// (26KB on the Time Round, most of a 64KB watch's heap) and fctx faults on the
+// first edge without it: short of heap, the fill goes without antialiasing, a
+// bit a pixel, rather than the face crashing.
+static void fctx_begin(FContext *f, GContext *ctx) {
+#if defined(PBL_COLOR)
+  f->flag_buffer = NULL;
+  fctx_enable_aa(true);
+  fctx_init_context(f, ctx);
+  if (f->flag_buffer) {
+    return;
+  }
+  fctx_enable_aa(false);
+#endif
+  fctx_init_context(f, ctx);
+}
+
 void draw_init(GSize screen) {
   s_screen = screen;
   s_font_res = resource_get_handle(RESOURCE_ID_FONT);
@@ -66,9 +83,6 @@ void draw_init(GSize screen) {
     }
     s_glyph = malloc(max);
   }
-#if defined(PBL_COLOR)
-  fctx_enable_aa(true);
-#endif
 }
 
 void draw_deinit(void) {
@@ -363,7 +377,7 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color) {
   static const int8_t SX[4] = { 1, 1, -1, -1 }, SY[4] = { -1, 1, 1, -1 };
   FPoint o = FPointI(c.x, c.y);
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   for (int inner = 0; inner < 2; inner++) {
@@ -402,7 +416,7 @@ void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int3
   FPoint o = FPointI(c.x, c.y);
   int n = 1 + (a1 - a0) * 48 / TRIG_MAX_ANGLE;
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   for (int i = 0; i <= n; i++) {
@@ -437,7 +451,7 @@ void slot_arc(GContext *ctx, const Slot *s, int from_pct, int to_pct, GColor col
   int n = 1 + (b - a) * (s->radius + s->thickness) * 3 / (TRIG_MAX_ANGLE * 2);  // 2πR/4
   const int32_t STEP = TRIG_MAX_ANGLE / 12;  // 30° around a cap
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   zoom_path(&f);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
@@ -482,7 +496,7 @@ void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GCo
   int32_t io = r * PX_ANGLE / outer, ii = r * PX_ANGLE / inner;
   GPoint c = s->center;
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   zoom_path(&f);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
@@ -504,7 +518,7 @@ void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GCo
 void disc_fill(GContext *ctx, GPoint c, int r, int cut, GColor color) {
   fixed_t max_y = INT_TO_FIXED(c.y + cut);
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   zoom_path(&f);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
@@ -533,7 +547,7 @@ void moon_fill(GContext *ctx, GPoint c, int r, int32_t phase, GColor color) {
   FPoint o = FPointI(c.x, c.y);
   fixed_t R = INT_TO_FIXED(r);
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   zoom_path(&f);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
@@ -579,7 +593,7 @@ void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, GCol
   FPoint o = FPointI(c.x, c.y);
   FPoint p = fpolar_f(o, angle, INT_TO_FIXED(r0) + h), q = fpolar_f(o, angle, INT_TO_FIXED(r1) - h);
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   capsule(&f, p, q, angle, h);
@@ -591,7 +605,7 @@ void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w
   FPoint o = FPointI(c.x, c.y);
   fixed_t h = INT_TO_FIXED(w) / 2;
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   for (int i = 0; i < n; i++) {
@@ -610,7 +624,7 @@ void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w
 void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, GColor color) {
   FPoint o = FPointI(c.x, c.y);
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_fill_color(&f, theme(color));
   fctx_begin_fill(&f);
   for (int i = 0; i < n; i++) {
@@ -635,7 +649,7 @@ void slot_dot(GContext *ctx, const Slot *s, int pct, int r, int edge, GColor fil
   FPoint p = fpolar(s->center, slot_angle(s, pct), s->radius), o = FPointI(s_pivot.x, s_pivot.y);
   p = FPoint(o.x + zoom(p.x - o.x), o.y + zoom(p.y - o.y));
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   for (int i = 0; i < 2; i++) {
     fctx_set_fill_color(&f, theme(i ? fill : ring));
     fctx_begin_fill(&f);
@@ -708,7 +722,7 @@ void text_draw(GContext *ctx, const char *txt, GPoint c, int size, GColor color)
     return;
   }
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
   c = clamp_to_screen(c, FIXED_TO_INT(fctx_string_width(&f, txt, s_font)) / 2, size / 2 + 1);
   fctx_set_rotation(&f, 0);
@@ -742,7 +756,7 @@ void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int
   }
   bool top = cos_lookup(a) >= 0;
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
   fctx_set_fill_color(&f, text_color(color));
   fixed_t x = -fctx_string_width(&f, txt, s_font) / 2;  // arc offset of the next glyph
@@ -773,7 +787,7 @@ int text_width(GContext *ctx, const char *txt, int size) {
     return 0;
   }
   FContext f;
-  fctx_init_context(&f, ctx);
+  fctx_begin(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
   int w = FIXED_TO_INT(fctx_string_width(&f, txt, s_font));
   fctx_deinit_context(&f);

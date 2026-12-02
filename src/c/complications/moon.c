@@ -5,8 +5,11 @@
 
 // Where the moon is in its cycle, as a TRIG angle: 0 new, half the circle full.
 // ponytail: the mean cycle, up to half a day off the real moon.
+// q * TRIG_MAX_ANGLE overflows an int32: two steps of 256 instead, exact, with
+// no 64-bit division (its library code is ~900 bytes of a 64KB watch's heap).
 static int32_t moon_phase(void) {
-  return (int64_t)((time(NULL) - NEW_MOON) % SYNODIC) * TRIG_MAX_ANGLE / SYNODIC;
+  int32_t q = (time(NULL) - NEW_MOON) % SYNODIC;
+  return q * 256 / SYNODIC * 256 + q * 256 % SYNODIC * 256 / SYNODIC;
 }
 
 // No bar: the moon and how much of it is lit, an arrow up while it grows.
