@@ -86,8 +86,8 @@
 #define INBOX 528
 #endif
 // The Time and Time Round, color on 64KB: health is read once a minute, not
-// subscribed to. Its events take 2KB of heap, fctx's antialiasing buffer all
-// but every byte left. No pulse on either; steps wake the face a minute late
+// subscribed to. Its events take 2KB of heap; fctx's antialiasing buffer took
+// all but every byte left when it was a byte a pixel (half that now). No pulse on either; steps wake the face a minute late
 // at most, a shake at once.
 #if defined(PBL_PLATFORM_BASALT) || defined(PBL_PLATFORM_CHALK)
 #define HEALTH_POLL
@@ -120,11 +120,14 @@ static Layer *s_layer;
 // The face minus the hands, copied in under them every tick and drawn again
 // only when what it shows changed: a message, or a shown complication's stamp.
 // Text is the costly part to draw. Kept as runs of one color, a row at a time:
-// a face is mostly flat, some 11KB. fctx takes a byte per screen pixel while it
+// a face is mostly flat, some 11KB. fctx takes half a byte per screen pixel while it
 // draws, so the cache is let go before the face is drawn and made again after
 // it. Hands fctx draws need that room on every tick: without it the cache is
-// kept only with plain line hands.
+// kept only with plain line hands. Black and white: the frame buffer as it is, 3KB.
 static uint8_t *s_cache;   // NULL = no room: draw it all every tick
+// The hour and minute hands are in the cache too: with seconds running they
+// would be drawn 60 times for each time they move.
+static bool s_baked;
 static bool s_stale = true;
 // The seconds hand runs: the setting, unless quiet time or a low battery has it off.
 static bool s_seconds;
@@ -135,7 +138,7 @@ static AppTimer *s_sweep;  // the sweeping seconds hand's next step
 static int s_tick_sec, s_tick_ms;
 static AppTimer *s_hide;   // set while a double shake has the hands hidden
 static uint32_t s_tap_ms;  // the last shake, in ms
-static int s_min = -1;     // the minute s_stamp was taken in
+static int s_min = -1;     // the minute of the day s_stamp was taken in
 static uint32_t s_stamp;
 // Battery saver. Asleep: no seconds hand, and the
 // phone asked to slow weather and the API complications down to match.
@@ -237,8 +240,8 @@ static bool ring_hides(int32_t a, int r, int half) {
 }
 
 // The same for `txt` at `size`; measured only while something is hidden.
-static bool ring_hides_text(GContext *ctx, int32_t a, int r, const char *txt, int size) {
-  return s_gap && ring_hides(a, r, text_width(ctx, txt, size) / 2);
+static bool ring_hides_text(int32_t a, int r, const char *txt, int size) {
+  return s_gap && ring_hides(a, r, text_width(txt, size) / 2);
 }
 
 // A ring line `w` px wide, `r` px out.
@@ -296,7 +299,7 @@ static void draw_band(GContext *ctx, GPoint c) {
   for (int h = 1; h <= 12; h++) {
     snprintf(buf, sizeof(buf), sport ? "%02d" : "%d", sport ? h * 5 % 60 : h);
     int r = sport ? CHR_NUM_R : chrono_r, size = sport ? CHR_NUM : CHRONO_NUM;
-    if (ring_hides_text(ctx, DEG(h * 30), r, buf, size)) {
+    if (ring_hides_text(DEG(h * 30), r, buf, size)) {
       continue;
     }
     if (sport) {
@@ -319,7 +322,7 @@ static void draw_tachy(GContext *ctx, GPoint c) {
   char buf[3];
   for (int n = 10; n <= 60; n += 10) {
     snprintf(buf, sizeof(buf), "%d", n);
-    if (!ring_hides_text(ctx, DEG(n * 6), TACH_NUM_R, buf, CHR_NUM)) {
+    if (!ring_hides_text(DEG(n * 6), TACH_NUM_R, buf, CHR_NUM)) {
       ring_text(ctx, buf, c, DEG(n * 6), TACH_NUM_R, CHR_NUM, ink);
     }
     if (!ring_hides(DEG(n * 6 - 30), TACH_NUM_R, 2)) {
@@ -345,7 +348,7 @@ static void draw_compass(GContext *ctx, GPoint c) {
       snprintf(buf, sizeof(buf), "%d", h * 30);
     }
     int size = point ? CHRONO_NUM + 2 : CHR_NUM;
-    if (ring_hides_text(ctx, DEG(h * 30), r, buf, size)) {
+    if (ring_hides_text(DEG(h * 30), r, buf, size)) {
       continue;
     }
     if (point) {
@@ -393,7 +396,7 @@ static void draw_dial(GContext *ctx, GPoint c) {
     GColor color = big || theme_light() ? GColorWhite : GColorLightGray;
     bool roman = g_settings.ring == RING_ROMAN;
     snprintf(buf, sizeof(buf), "%d", h);
-    if (ring_hides_text(ctx, a, r, roman ? ROMAN[h - 1] : buf, size)) {
+    if (ring_hides_text(a, r, roman ? ROMAN[h - 1] : buf, size)) {
       continue;
     }
     if (roman) {
@@ -453,18 +456,23 @@ static void draw_hand_rimmed(GContext *ctx, GPoint c, int32_t angle, int len, in
   draw_hand(ctx, c, angle, len, width, color);
 }
 
-// `sa`: the seconds hand's angle.
-static void draw_hands(GContext *ctx, GPoint c, struct tm *t, int32_t sa) {
+static void draw_hour_minute(GContext *ctx, GPoint c, const struct tm *t) {
   int32_t ha = DEG((t->tm_hour % 12) * 30 + t->tm_min / 2);
   int32_t ma = DEG(t->tm_min * 6);
-  GColor second = picked(g_settings.second_color, ACCENT);
   Reach r = reach();
   if (g_settings.hands != HANDS_NONE) {
     draw_hand_rimmed(ctx, c, ha, r.hour, 6, picked(g_settings.hand_color, GColorWhite));
     draw_hand_rimmed(ctx, c, ma, r.minute, 3, picked(g_settings.minute_color, GColorWhite));
-  } else if (!s_seconds) {
+  }
+}
+
+// The seconds hand at angle `sa` while it runs, and the pin, over the other two.
+static void draw_second_pin(GContext *ctx, GPoint c, int32_t sa) {
+  if (g_settings.hands == HANDS_NONE && !s_seconds) {
     return;  // nothing to pin
   }
+  GColor second = picked(g_settings.second_color, ACCENT);
+  Reach r = reach();
   if (s_seconds) {
     // Its outline: the same line 2px wider underneath, in the background.
     GPoint tail = polar(c, sa + DEG(180), DIAL_R * 25 / 100), tip = polar(c, sa, r.second);
@@ -479,6 +487,20 @@ static void draw_hands(GContext *ctx, GPoint c, struct tm *t, int32_t sa) {
   graphics_fill_circle(ctx, c, 2);
 }
 
+#if defined(PBL_BW)
+// The frame buffer's bytes into `out`, if there is one. Returns their size.
+static int pack(GBitmap *fb, uint8_t *out) {
+  int size = gbitmap_get_bytes_per_row(fb) * gbitmap_get_bounds(fb).size.h;
+  if (out) {
+    memcpy(out, gbitmap_get_data(fb), size);
+  }
+  return size;
+}
+
+static void unpack(GBitmap *fb, const uint8_t *p) {
+  memcpy(gbitmap_get_data(fb), p, pack(fb, NULL));
+}
+#else
 // The frame buffer as (length, color) runs, none across a row's end, into `out`
 // if there is one. Returns their size. Rows are clipped on round screens.
 static int pack(GBitmap *fb, uint8_t *out) {
@@ -500,25 +522,34 @@ static int pack(GBitmap *fb, uint8_t *out) {
   return size;
 }
 
+static void unpack(GBitmap *fb, const uint8_t *p) {
+  int rows = gbitmap_get_bounds(fb).size.h;
+  for (int y = 0; y < rows; y++) {
+    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+    for (int x = row.min_x; x <= row.max_x; p += 2) {
+      memset(row.data + x, p[1], p[0]);
+      x += p[0];
+    }
+  }
+}
+#endif
+
 // The face just drawn into s_cache, if it leaves the hands their room.
 static void save_cache(GContext *ctx) {
   GBitmap *fb = graphics_capture_frame_buffer(ctx);
   if (!fb) {
     return;
   }
-  GBitmapFormat format = gbitmap_get_format(fb);
-  // Color screens: a byte per pixel.
-  if (format == GBitmapFormat8Bit || format == GBitmapFormat8BitCircular) {
-    GSize screen = gbitmap_get_bounds(fb).size;
-    // Line hands need no fctx over the cache; seconds in a subdial do.
-    bool lines = (g_settings.hands == HANDS_LINE || g_settings.hands == HANDS_NONE) && !center_has_seconds();
-    int size = pack(fb, NULL);
-    if ((int)heap_bytes_free() > size + CACHE_HEADROOM + (lines ? 0 : screen.w * screen.h)) {
-      s_cache = malloc(size);
-    }
-    if (s_cache) {
-      pack(fb, s_cache);
-    }
+  GSize screen = gbitmap_get_bounds(fb).size;
+  // Line hands, and hands already in it, need no fctx over the cache, its buffer
+  // half a byte a pixel (a bit on black and white); seconds in a subdial do.
+  bool lines = s_baked || ((g_settings.hands == HANDS_LINE || g_settings.hands == HANDS_NONE) && !center_has_seconds());
+  int size = pack(fb, NULL);
+  if ((int)heap_bytes_free() > size + CACHE_HEADROOM + (lines ? 0 : screen.w * screen.h / PBL_IF_BW_ELSE(8, 2))) {
+    s_cache = malloc(size);
+  }
+  if (s_cache) {
+    pack(fb, s_cache);
   }
   graphics_release_frame_buffer(ctx, fb);
 }
@@ -529,15 +560,7 @@ static void draw_cache(GContext *ctx) {
   if (!fb) {
     return;
   }
-  const uint8_t *p = s_cache;
-  int rows = gbitmap_get_bounds(fb).size.h;
-  for (int y = 0; y < rows; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    for (int x = row.min_x; x <= row.max_x; p += 2) {
-      memset(row.data + x, p[1], p[0]);
-      x += p[0];
-    }
-  }
+  unpack(fb, s_cache);
   graphics_release_frame_buffer(ctx, fb);
 }
 
@@ -733,6 +756,12 @@ static uint32_t face_stamp(const struct tm *t) {
   return stamp * 31 + complication_stamp(g_settings.ring_slot, t);
 }
 
+// The seconds hand sweeps. Not on black and white: the settings page does not
+// offer it there, and a setting saved before it was hidden is ignored.
+static bool sweeping(void) {
+  return PBL_IF_COLOR_ELSE(s_seconds && g_settings.sweep, false);
+}
+
 static void update_proc(Layer *layer, GContext *ctx) {
   GRect b = layer_get_bounds(layer);
   GPoint c = grect_center_point(&b);
@@ -741,11 +770,16 @@ static void update_proc(Layer *layer, GContext *ctx) {
   uint16_t ms;
   time_ms(&now, &ms);
   struct tm t = *localtime(&now);  // copied: complications call localtime too
+  // Hidden hands leave the cache, and come back to it. Seconds in a subdial go
+  // under the hands: those stay out of it.
+  bool bake = s_seconds && !s_hide && g_settings.hands != HANDS_NONE && !center_has_seconds();
+  s_stale = s_stale || bake != s_baked;
   // Once a minute, in seconds mode too: health is asked no more often.
-  if (s_min != t.tm_min) {
-    s_min = t.tm_min;
+  int min = t.tm_hour * 60 + t.tm_min;
+  if (s_min != min) {
+    s_min = min;
     uint32_t stamp = face_stamp(&t);
-    s_stale = s_stale || stamp != s_stamp;
+    s_stale = s_stale || s_baked || stamp != s_stamp;
     s_stamp = stamp;
   }
   if (s_cache && !s_stale) {
@@ -754,6 +788,10 @@ static void update_proc(Layer *layer, GContext *ctx) {
     free(s_cache);
     s_cache = NULL;
     draw_face(ctx, b, c);
+    if (bake) {
+      draw_hour_minute(ctx, c, &t);
+    }
+    s_baked = bake;
     save_cache(ctx);
     s_stale = false;
   }
@@ -764,11 +802,14 @@ static void update_proc(Layer *layer, GContext *ctx) {
   }
   // It sweeps over the cached face only: a face drawn whole 8 times a second would stall the watch.
   int32_t sa = DEG(t.tm_sec * 6);
-  if (g_settings.sweep && s_cache) {
+  if (sweeping() && s_cache) {
     sa = DEG(s_tick_sec * 6) + DEG(6) * ((ms - s_tick_ms + 1000) % 1000) / 1000;
   }
   if (!s_hide) {
-    draw_hands(ctx, c, &t, sa);
+    if (!s_baked) {
+      draw_hour_minute(ctx, c, &t);
+    }
+    draw_second_pin(ctx, c, sa);
   }
 }
 
@@ -782,6 +823,7 @@ static bool seconds_wanted(void) {
 
 static void subscribe_ticks(void);
 static void subscribe_shake(void);
+static void sweep_step(void *data);
 
 static void tell_phone(void) {
   DictionaryIterator *out;
@@ -836,6 +878,7 @@ static bool saver_idle(void) {
 }
 
 #if defined(PBL_HEALTH)
+// For the battery saver alone: the complications read health with the minute.
 // Steps or a pulse keep the face awake, and wake it. A significant update is
 // the first look or a new day's 0, not a step.
 // ponytail: trusts an off-wrist watch to read no pulse; check the reading's
@@ -872,7 +915,9 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
   s_tick_ms = ms;
   if (changed & MINUTE_UNIT) {
 #if defined(HEALTH_POLL)
-    health_handler(HealthEventMovementUpdate, NULL);
+    if (g_settings.saver) {
+      health_handler(HealthEventMovementUpdate, NULL);
+    }
 #endif
     set_asleep(saver_idle());
     if (s_phone_behind) {
@@ -883,17 +928,39 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
     }
   }
   layer_mark_dirty(s_layer);
+  if (sweeping() && !s_sweep) {
+    s_sweep = app_timer_register(SWEEP_MS, sweep_step, NULL);
+  }
+}
+
+static bool shows(ComplicationId id) {
+  for (int i = 0; i < SLOT_POS_COUNT; i++) {
+    if (g_settings.slots[i] == id) {
+      return true;
+    }
+  }
+  for (int i = 0; i < CENTER_POS_COUNT; i++) {
+    if (g_settings.center[i] == id) {
+      return true;
+    }
+  }
+  return g_settings.ring_slot == id;
 }
 
 // The phone came or went: COMP_BLUETOOTH shows it now, not at the minute.
 static void connection_handler(bool connected) {
-  s_stale = true;
-  layer_mark_dirty(s_layer);
+  if (shows(COMP_BLUETOOTH)) {
+    s_stale = true;
+    layer_mark_dirty(s_layer);
+  }
 }
 
+// Stops while there is nothing to sweep over or no hand to: the next tick
+// starts it again.
 static void sweep_step(void *data) {
-  s_sweep = app_timer_register(SWEEP_MS, sweep_step, NULL);
+  s_sweep = NULL;
   if (s_cache && !s_hide) {
+    s_sweep = app_timer_register(SWEEP_MS, sweep_step, NULL);
     layer_mark_dirty(s_layer);
   }
 }
@@ -939,6 +1006,19 @@ static void subscribe_shake(void) {
   }
 }
 
+// Only the battery saver listens: while walking, an event every 5 seconds.
+static void subscribe_health(bool on) {
+#if defined(PBL_HEALTH) && !defined(HEALTH_POLL)
+  static bool s_on;
+  if (on && !s_on) {
+    s_on = health_service_events_subscribe(health_handler, NULL);
+  } else if (!on && s_on) {
+    health_service_events_unsubscribe();
+    s_on = false;
+  }
+#endif
+}
+
 static void subscribe_ticks(void) {
   s_seconds = seconds_wanted();
   tick_timer_service_subscribe(s_seconds ? SECOND_UNIT : MINUTE_UNIT, tick_handler);
@@ -947,7 +1027,7 @@ static void subscribe_ticks(void) {
     app_timer_cancel(s_sweep);
     s_sweep = NULL;
   }
-  if (s_seconds && g_settings.sweep) {
+  if (sweeping()) {
     s_sweep = app_timer_register(SWEEP_MS, sweep_step, NULL);
   }
 }
@@ -1044,6 +1124,7 @@ static void inbox_received(DictionaryIterator *iter, void *context) {
     persist_write_data(PK_SETTINGS, &g_settings, sizeof(g_settings));
     subscribe_ticks();
     subscribe_shake();
+    subscribe_health(g_settings.saver);
     saver_stir();
   }
   if (changed) {
@@ -1086,9 +1167,7 @@ int main(void) {
   s_active_at = time(NULL);
   subscribe_ticks();
   subscribe_shake();
-#if defined(PBL_HEALTH) && !defined(HEALTH_POLL)
-  health_service_events_subscribe(health_handler, NULL);
-#endif
+  subscribe_health(g_settings.saver);
   connection_service_subscribe((ConnectionHandlers) { .pebble_app_connection_handler = connection_handler });
   app_message_register_inbox_received(inbox_received);
   app_message_register_outbox_failed(outbox_failed);
@@ -1098,8 +1177,6 @@ int main(void) {
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
   connection_service_unsubscribe();
-#if defined(PBL_HEALTH) && !defined(HEALTH_POLL)
-  health_service_events_unsubscribe();
-#endif
+  subscribe_health(false);
   window_destroy(s_window);
 }

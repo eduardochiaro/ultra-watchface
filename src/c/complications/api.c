@@ -130,17 +130,17 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i) {
     // Its header is a word, not an icon: beside the arc, curved like Text's,
     // rather than upright in the corner where an icon goes.
     if (!SLOT_ALONG(s)) {
-      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
+      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(a->name, COMP_TEXT + 2, slot_len(s)), ink);
     }
     comp_fill_gauge(ctx, s, a->pct, ink, COMP_TRACK, api_text(a), SLOT_ALONG(s) ? a->name : NULL);
   } else {
     if (!SLOT_ALONG(s)) {
       snprintf(buf, sizeof(buf), "%s", api_text(a));
-      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(ctx, a->name, COMP_TEXT + 2, slot_len(s)), ink);
+      text_draw_along(ctx, a->name, slot_mid(s, COMP_THUMB + 2), s->center, comp_fit(a->name, COMP_TEXT + 2, slot_len(s)), ink);
     }
     // A long one (an event's name) cut short rather than too small to read. Joined
     // corners: centered on the whole run, not its owner's corner, to use all of it.
-    int size = comp_clip(ctx, buf, COMP_TEXT + 2, COMP_TEXT, slot_len(s));
+    int size = comp_clip(buf, COMP_TEXT + 2, COMP_TEXT, slot_len(s));
     text_draw_along(ctx, buf, slot_point(s, 50, 0), s->center, size, GColorWhite);
   }
 }
@@ -165,7 +165,7 @@ void center_api_draw(GContext *ctx, GPoint c, int i) {
     text_draw(ctx, a->name, GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL, ink);
     char buf[sizeof(a->text)];
     snprintf(buf, sizeof(buf), "%s", api_text(a));
-    int size = comp_clip(ctx, buf, SUB_TEXT + 2, SUB_SMALL, 2 * SUB_R);  // down to its caption's size
+    int size = comp_clip(buf, SUB_TEXT + 2, SUB_SMALL, 2 * SUB_R);  // down to its caption's size
     text_draw(ctx, buf, GPoint(c.x, c.y + (a->name[0] ? 2 : -1)), size, GColorWhite);  // no caption: centered
   }
 }

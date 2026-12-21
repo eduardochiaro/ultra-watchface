@@ -45,7 +45,7 @@ static void corner(GContext *ctx, const Slot *s, const struct tm *t, const char 
   char time[8], buf[24];
   const char *half = clock_text(time, sizeof(time), t);
   snprintf(buf, sizeof(buf), "%s%s%s%s%s", name, name[0] ? " " : "", time, half[0] ? " " : "", half);
-  int size = comp_fit_text(ctx, s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
+  int size = comp_fit_text(s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
   text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
 }
 

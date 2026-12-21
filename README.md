@@ -89,7 +89,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 | Week starts on | Monday, Sunday or Saturday. The Week complication's first section, Week progress and the week number follow it. |
 | Daily step goal | 1,000 to 30,000 steps. Fills the steps, distance and calories gauges. |
 | Seconds hand | Off by default. Uses more battery. It rests during Quiet Time and at 20% battery or less. |
-| Sweeping seconds | With the seconds hand on: it glides instead of ticking, 8 steps a second. Drains the battery much faster. On the round watch only with Line or no hands. |
+| Sweeping seconds | With the seconds hand on: it glides instead of ticking, 8 steps a second. Drains the battery much faster. Not on the Pebble 2 and Pebble 2 Duo, nor on the Pebble Time Round with a Seconds subdial. |
 | Shake to hide hands | Experimental. Off by default. Shake the watch twice to hide the hands for 5 seconds, so the center complications show whole. |
 | Battery saver | Experimental. Off by default. After an hour with no steps and no pulse, the face sleeps: the seconds hand stops, and weather and custom complications refresh once an hour, until a step, a pulse or a shake wakes it. The time stays right. Never on the charger. |
 
@@ -121,7 +121,7 @@ Limits:
 - Two complications on the same URL make two requests.
 
 ### Plugin complications
-Each one shows a reading from a plugin in the Pebble app 2.0 or later: the built-in Calendar's next event, the phone's battery, the music playing (Android), or any plugin you installed. The settings page lists what your phone has.
+Each one shows a reading from a plugin in the Pebble app 2.0 or later: the built-in Calendar's next event, the phone's battery, the music playing (Android), or any plugin you installed. The settings page lists what your phone has. A reading that keeps changing is sent to the watch once a minute at most.
 
 | Field | What it does |
 | --- | --- |

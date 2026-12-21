@@ -7,7 +7,7 @@
 #endif
 
 // The ring complication, along the top of the dial's ring. Not on the Pebble Time
-// and Time Round: 64KB and color, fctx's antialiasing buffer (a byte a pixel)
+// and Time Round: 64KB and color, fctx's antialiasing buffer (half a byte a pixel)
 // needs the heap the corner complications' code would take.
 #if !defined(PBL_PLATFORM_BASALT) && !defined(PBL_PLATFORM_CHALK)
 #define RING_COMP
@@ -142,7 +142,7 @@ void text_draw_along(GContext *ctx, const char *txt, GPoint c, GPoint center, in
 // `c` is up to a pixel off the angle and the radius.
 void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int r, int size,
                    GColor color);
-int text_width(GContext *ctx, const char *txt, int size);
+int text_width(const char *txt, int size);
 
 // Until draw_measure_end(), text and slot shapes draw nothing: they only note how
 // far either side of 12 o'clock around `c` they would reach. The end returns that,

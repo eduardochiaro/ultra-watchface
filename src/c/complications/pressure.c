@@ -46,7 +46,7 @@ void comp_pressure_draw(GContext *ctx, const Slot *s) {
   if (SLOT_ALONG(s)) {
     char buf[20];
     snprintf(buf, sizeof(buf), "%s %s", now, unit());
-    int size = comp_fit_text(ctx, s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
+    int size = comp_fit_text(s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
     text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
     return;
   }

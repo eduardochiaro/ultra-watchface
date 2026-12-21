@@ -35,7 +35,7 @@ void comp_countdown_draw(GContext *ctx, const Slot *s, int day, const char *name
       text_draw_along(ctx, name, slot_mid(s, COMP_THUMB + 2), s->center, COMP_TEXT + 2, GColorWhite);
     }
   }
-  int size = comp_fit_text(ctx, s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
+  int size = comp_fit_text(s, buf, sizeof(buf), buf, COMP_TEXT + 2, slot_len(s));
   text_draw_along(ctx, buf, slot_mid(s, 0), s->center, size, GColorWhite);
 }
 

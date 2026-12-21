@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.0
+
+- **Lighter on the battery:** with the seconds hand on, the hour and minute hands are drawn once a minute, not every second. The Pebble 2 and Pebble 2 Duo keep the drawn face between ticks too, instead of drawing it whole each time. Steps and pulse are listened to only with Battery saver on, sunrise and sunset redraw the face only when their dot moves, and losing the phone redraws it only with Bluetooth shown.
+- **Plugin complications:** a reading that changes all the time reaches the watch once a minute at most.
+- **Sweeping seconds:** no longer offered on the Pebble 2 and Pebble 2 Duo, where it never swept but still woke the watch 8 times a second.
+- **Pebble Time and Time Round:** the drawn face is kept between ticks with every hand style when there is room, not only with line hands, instead of being drawn again every tick.
+- **Drawing library:** now built on `@pblkit/pebble-fctx` and `@pblkit/pebble-fctx-compiler` 2.0, the maintained fork of pebble-fctx, and on its lines, arcs, rounded rectangles and curved text instead of the face's own. The bolt, arrow, Bluetooth, quiet and alarm icons are drawn true to their curves (their arcs came out bent before), shapes touching the top or bottom screen edge fill those rows, and anti-aliasing takes half the memory it did.
+
 ## 3.1.0
 
 - **Fixed:** on the Pebble Time 2, a custom or plugin Bar's Header in a corner was drawn flat, where an icon goes; it now curves beside the bar like a Text's.

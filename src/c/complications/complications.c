@@ -75,9 +75,11 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t) {
     case COMP_MINUTES_PLAIN:
     case COMP_TIME:
     case COMP_ZONE:
-    case COMP_BEAT:
-    case COMP_SUN: {  // the subdial's thumb is now
+    case COMP_BEAT: {
       return t->tm_hour * 60 + t->tm_min;
+    }
+    case COMP_SUN: {
+      return sun_stamp(t);
     }
     case COMP_ALARM: {  // no event when one is set: polled with the tick; its time doesn't move, so the 12/24h style too
       time_t at = 0;
@@ -161,38 +163,38 @@ static int icon_gap(const char *icon) {
   return icon_size(icon) == COMP_ICON ? COMP_GAP : 2 * COMP_GAP;
 }
 
-int comp_fit(GContext *ctx, const char *txt, int size, int width) {
-  int w = text_width(ctx, txt, size);  // grows with size
+int comp_fit(const char *txt, int size, int width) {
+  int w = text_width(txt, size);  // grows with size
   return w > width ? size * width / w : size;
 }
 
 // comp_fit(), no smaller than `min`: past it the end gives way to "...", in
 // place (3 characters or more go for the 3 dots). Whole characters, no space before.
-int comp_clip(GContext *ctx, char *txt, int size, int min, int width) {
-  int fit = comp_fit(ctx, txt, size, width);
+int comp_clip(char *txt, int size, int min, int width) {
+  int fit = comp_fit(txt, size, width);
   for (int n = (int)strlen(txt) - 3; fit < min && n > 0; n--) {
     while (n > 0 && ((txt[n] & 0xC0) == 0x80 || txt[n - 1] == ' ')) {
       n--;
     }
     strcpy(txt + n, "...");
-    fit = comp_fit(ctx, txt, size, width);
+    fit = comp_fit(txt, size, width);
   }
   return fit < min ? min : fit;
 }
 
-int comp_fit_text(GContext *ctx, const Slot *s, char *buf, size_t n, const char *txt, int size, int width) {
+int comp_fit_text(const Slot *s, char *buf, size_t n, const char *txt, int size, int width) {
   if (buf != txt) {  // it may be its own buffer
     snprintf(buf, n, "%s", txt);
   }
   if (!s->ring) {
-    return comp_fit(ctx, buf, size, width);
+    return comp_fit(buf, size, width);
   }
-  return comp_clip(ctx, buf, size, size < COMP_TEXT ? size : COMP_TEXT, width);
+  return comp_clip(buf, size, size < COMP_TEXT ? size : COMP_TEXT, width);
 }
 
 // comp_end_label at any size and color.
 void comp_label(GContext *ctx, Slot *s, int end, const char *txt, int size, GColor color) {
-  int w = text_width(ctx, txt, size);
+  int w = text_width(txt, size);
   text_draw_along(ctx, txt, slot_past(s, end, -w / 2), s->center, size, color);
   slot_trim(s, end, w + COMP_GAP + s->thickness / 2);
 }
@@ -208,7 +210,7 @@ void comp_fill_gauge(GContext *ctx, const Slot *s, int pct, GColor fill, GColor 
     comp_icon(ctx, &b, icon, fill);
   }
   char buf[64];
-  int size = comp_fit_text(ctx, &b, buf, sizeof(buf), label, COMP_TEXT, slot_len(&b) / 2);
+  int size = comp_fit_text(&b, buf, sizeof(buf), label, COMP_TEXT, slot_len(&b) / 2);
   comp_label(ctx, &b, left, buf, size, GColorWhite);
   slot_arc(ctx, &b, 0, 100, track);
   if (pct > 0) {
@@ -240,7 +242,7 @@ void comp_range_draw(GContext *ctx, const Slot *slot, int pct, const char *min, 
     // and max, those two dimmer.
     int left = slot_left_end(s);
     char buf[64];
-    int size = comp_fit_text(ctx, s, buf, sizeof(buf), value, COMP_TEXT, slot_len(s) / 2);
+    int size = comp_fit_text(s, buf, sizeof(buf), value, COMP_TEXT, slot_len(s) / 2);
     comp_label(ctx, s, left, buf, size, GColorWhite);
     if (pct < 0) {
       slot_arc(ctx, s, 0, 100, COMP_TRACK);
@@ -252,7 +254,7 @@ void comp_range_draw(GContext *ctx, const Slot *slot, int pct, const char *min, 
     slot_dot(ctx, s, left ? 100 - pct : pct, s->thickness / 2, 2, GColorWhite, GColorBlack);
     return;
   }
-  int size = comp_fit(ctx, value, COMP_TEXT + 2, slot_len(slot));
+  int size = comp_fit(value, COMP_TEXT + 2, slot_len(slot));
   if (pct < 0) {
     slot_arc(ctx, s, 0, 100, COMP_TRACK);
   } else {
@@ -333,11 +335,11 @@ void comp_band_draw(GContext *ctx, const Slot *slot, int v, const Band *bands, c
     snprintf(label, sizeof(label), "%s%s%s", caption, caption[0] ? " " : "", text);
   } else {
     snprintf(label, sizeof(label), "%s", caption);
-    text_draw_along(ctx, text, slot_mid(slot, COMP_THUMB), slot->center, comp_fit(ctx, text, COMP_TEXT + 2, slot_len(&s)), GColorWhite);
+    text_draw_along(ctx, text, slot_mid(slot, COMP_THUMB), slot->center, comp_fit(text, COMP_TEXT + 2, slot_len(&s)), GColorWhite);
   }
   if (label[0]) {  // none (an API one with no header): the sections take it all
     char buf[sizeof(label)];
-    int size = comp_fit_text(ctx, &s, buf, sizeof(buf), label, COMP_TEXT, slot_len(&s) / 2);
+    int size = comp_fit_text(&s, buf, sizeof(buf), label, COMP_TEXT, slot_len(&s) / 2);
     comp_label(ctx, &s, left, buf, size, GColorWhite);
   }
   uint8_t argb[BANDS_MAX];
@@ -394,7 +396,7 @@ void comp_band_gauge_draw(GContext *ctx, const Slot *slot, int v, const Band *ba
     snprintf(label, sizeof(label), "%s", caption);
     text_draw_along(ctx, value, slot_mid(slot, COMP_THUMB), slot->center, COMP_TEXT + 2, GColorWhite);
   }
-  comp_label(ctx, &s, left, label, comp_fit(ctx, label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
+  comp_label(ctx, &s, left, label, comp_fit(label, COMP_TEXT, slot_len(&s) / 2), GColorWhite);
   if (pct < 0) {
     slot_arc(ctx, &s, 0, 100, COMP_TRACK);
     return;
@@ -422,7 +424,7 @@ void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color
     return;
   }
   Slot b = *s;
-  text_draw_along(ctx, txt, slot_mid(s, 0), s->center, comp_fit(ctx, txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
+  text_draw_along(ctx, txt, slot_mid(s, 0), s->center, comp_fit(txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
   comp_icon(ctx, &b, icon, color);
 }
 
@@ -430,12 +432,12 @@ void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor 
   int isize = icon_size(icon);
   if (SLOT_ALONG(s)) {
     Slot b = *s;
-    int left = slot_left_end(&b), w = text_width(ctx, icon, isize);
+    int left = slot_left_end(&b), w = text_width(icon, isize);
     int lead = w + icon_gap(icon);
     char buf[64];
-    int size = comp_fit_text(ctx, &b, buf, sizeof(buf), txt, COMP_TEXT, slot_len(&b) - lead);
+    int size = comp_fit_text(&b, buf, sizeof(buf), txt, COMP_TEXT, slot_len(&b) - lead);
     txt = buf;
-    slot_trim(&b, left, (slot_len(&b) - lead - text_width(ctx, txt, size)) / 2);
+    slot_trim(&b, left, (slot_len(&b) - lead - text_width(txt, size)) / 2);
     GPoint at = slot_past(&b, left, -w / 2);
     if (fill && !theme_is_on()) {  // on a band: in its ink, the outline alone
       text_draw_along(ctx, fill, at, b.center, isize, fill_color);
@@ -452,7 +454,7 @@ void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor 
     text_draw(ctx, fill, at, isize, fill_color);
   }
   text_draw(ctx, icon, at, isize, color);
-  text_draw_arc(ctx, txt, s->center, ray, s->radius, comp_fit(ctx, txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
+  text_draw_arc(ctx, txt, s->center, ray, s->radius, comp_fit(txt, COMP_TEXT + 2, slot_len(s)), GColorWhite);
 }
 
 // Label laid along the arc at an end; the arc is trimmed to make room so
@@ -466,7 +468,7 @@ void comp_end_label(GContext *ctx, Slot *s, int end, const char *txt) {
 void comp_icon(GContext *ctx, Slot *s, const char *icon, GColor color) {
   int size = icon_size(icon);
   if (SLOT_ALONG(s)) {
-    int end = slot_left_end(s), w = text_width(ctx, icon, size);
+    int end = slot_left_end(s), w = text_width(icon, size);
     text_draw_along(ctx, icon, slot_past(s, end, -w / 2), s->center, size, color);
     slot_trim(s, end, w + icon_gap(icon));
     return;

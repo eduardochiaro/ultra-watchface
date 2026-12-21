@@ -105,6 +105,31 @@ global.Pebble = {};
 peek({}, function (envelope) { got.push(envelope); });
 assert.strictEqual(got[1], null, 'peek: no plugins, null');
 
+// A chatty plugin: the first reading goes at once, then the last one each minute, and none that is what the watch has
+(function () {
+  var plugin = require('../src/pkjs/plugin'), texts = [], timers = [], onData, timeout = global.setTimeout;
+  var saved = { SLOT_TL: config.PLUGIN_ID, PLUGINS: [{ uuid: 'u', category: 'c', item: 'i', property: 'level', text: '{{level}}' }] };
+  global.localStorage = { getItem: function (k) { return k === config.SETTINGS_KEY ? JSON.stringify(saved) : null; }, setItem: function () {}, removeItem: function () {} };
+  global.Pebble = {
+    subscribeToSource: function (req) { onData = req.onData; return { unsubscribe: function () {} }; },
+    sendAppMessage: function (m, ok) { texts.push(m.API_TEXT); ok(); }
+  };
+  global.setTimeout = function (f) { return timers.push(f); };
+  function say(text) { onData({ instances: [{ properties: { level: { shortText: { text: text } } } }] }); }
+  plugin.start(true);
+  ['1', '2', '3'].forEach(say);
+  assert.deepStrictEqual(texts, ['--', '1'], 'plugin: the placeholder, the first reading, the rest held');
+  timers.shift()();
+  assert.deepStrictEqual(texts, ['--', '1', '3'], 'plugin: the last one when the minute is up');
+  ['4', '3'].forEach(say);
+  timers.shift()();
+  assert.deepStrictEqual([texts.length, timers.length], [3, 0], 'plugin: back to what the watch has, nothing sent');
+  say('5');
+  assert.strictEqual(texts[3], '5', 'plugin: quiet for a minute, sent at once');
+  global.setTimeout = timeout;
+  global.Pebble = {};
+})();
+
 
 execSync('node scripts/inline-config.mjs');
 delete require.cache[require.resolve('../src/pkjs/page')];

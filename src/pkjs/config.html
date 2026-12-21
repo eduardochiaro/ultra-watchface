@@ -1986,7 +1986,7 @@
 		$("freq").value = settings.WEATHER_FREQ;
 		$("place-now").textContent = place;
 		$("seconds").setAttribute("aria-checked", !!settings.SECONDS);
-		$("sweep-row").hidden = !settings.SECONDS;
+		$("sweep-row").hidden = g.bw || !settings.SECONDS;
 		$("sweep").setAttribute("aria-checked", !!settings.SWEEP);
 		$("shake").setAttribute("aria-checked", !!settings.SHAKE_HIDE);
 		$("saver").setAttribute("aria-checked", !!settings.SAVER);

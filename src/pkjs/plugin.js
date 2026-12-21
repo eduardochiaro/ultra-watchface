@@ -133,15 +133,36 @@ function peek(source, done) {
   }
 }
 
-var subs = [], sent = [];
+// A plugin may push a reading every second; each one sent is a Bluetooth message,
+// a flash write and a whole redraw for the watch. One a minute each at most: the
+// first goes at once, the last of those that came meanwhile when the minute is up.
+var MIN_GAP = 60 * 1000;
+var subs = [], sent = [], held = [], gaps = [];
 
 function keep() {
   localStorage.setItem(PLUGIN_KEY, JSON.stringify(sent));
 }
 
 function update(msg, i) {
-  if (JSON.stringify(msg) === JSON.stringify(sent[i])) {
+  if (gaps[i]) {
+    held[i] = msg;
     return;
+  }
+  if (push(msg, i)) {
+    gaps[i] = setTimeout(function () {
+      var last = held[i];
+      gaps[i] = held[i] = null;
+      if (last) {
+        update(last, i);
+      }
+    }, MIN_GAP);
+  }
+}
+
+// Sent, unless it is what the watch has.
+function push(msg, i) {
+  if (JSON.stringify(msg) === JSON.stringify(sent[i])) {
+    return false;
   }
   sent[i] = msg;
   keep();
@@ -149,6 +170,7 @@ function update(msg, i) {
     console.log('Plugin ' + i + ' send failed: ' + JSON.stringify(err));
     sent[i] = null;
   });
+  return true;
 }
 
 // Subscribed while a place shows it. changed: after Settings, where a number
@@ -156,6 +178,9 @@ function update(msg, i) {
 function start(changed) {
   subs.forEach(function (sub) { sub.unsubscribe(); });
   subs = [];
+  gaps.forEach(clearTimeout);
+  gaps = [];
+  held = [];
   localStorage.removeItem('ultra-plugin');  // the old PLUGIN_KEY
   try {
     sent = changed ? [] : JSON.parse(localStorage.getItem(PLUGIN_KEY)) || [];
@@ -176,7 +201,7 @@ function start(changed) {
       return;
     }
     if (changed) {
-      update(buildMessage(p, i, null, words), i);
+      push(buildMessage(p, i, null, words), i);
     }
     subs.push(Pebble.subscribeToSource({
       category: p.category,

@@ -27,7 +27,7 @@ void center_elevation_draw(GContext *ctx, GPoint c) {
   char buf[12];
   elevation_text(buf, sizeof(buf));
   const char *unit = g_settings.imperial ? "FT" : "M";
-  int ux = c.x + 3, ax = ux - text_width(ctx, unit, SUB_SMALL) / 2 - 5, ay = c.y - 11;
+  int ux = c.x + 3, ax = ux - text_width(unit, SUB_SMALL) / 2 - 5, ay = c.y - 11;
   text_draw(ctx, ICON_ARROW, GPoint(ax, ay), 11, GColorRed);
   text_draw(ctx, unit, GPoint(ux, ay), SUB_SMALL, GColorWhite);
   rect_fill(ctx, GRect(c.x - SUB_R + 1, c.y - 5, 2 * SUB_R - 2, 12), 4, GColorRed);

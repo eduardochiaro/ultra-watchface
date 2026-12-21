@@ -82,7 +82,7 @@ void comp_feels_draw(GContext *ctx, const Slot *s) {
   degrees(now, g_weather.temp);
   Slot b = *s;
   int left = slot_left_end(&b);
-  int w = text_width(ctx, feels, COMP_TEXT + 4) + COMP_GAP + b.thickness / 2 + text_width(ctx, now, COMP_TEXT);
+  int w = text_width(feels, COMP_TEXT + 4) + COMP_GAP + b.thickness / 2 + text_width(now, COMP_TEXT);
   slot_trim(&b, left, (slot_len(&b) - w) / 2);
   comp_label(ctx, &b, left, feels, COMP_TEXT + 4, GColorWhite);
   comp_label(ctx, &b, left, now, COMP_TEXT, GColorLightGray);

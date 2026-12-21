@@ -215,6 +215,7 @@ void center_elevation_draw(GContext *ctx, GPoint c);
 void center_uv_draw(GContext *ctx, GPoint c);
 void center_humidity_draw(GContext *ctx, GPoint c);
 void center_sun_draw(GContext *ctx, GPoint c);
+uint32_t sun_stamp(const struct tm *t);  // its subdial's, a % at a time
 void center_beat_draw(GContext *ctx, GPoint c);
 void center_wind_draw(GContext *ctx, GPoint c);
 void center_aqi_gauge_draw(GContext *ctx, GPoint c);
@@ -254,11 +255,11 @@ void center_date_draw(GContext *ctx, GPoint c, int format);
 void center_countdown_draw(GContext *ctx, GPoint c, int day, const char *name);
 void center_api_draw(GContext *ctx, GPoint c, int i);  // i: from api_index()
 // `size`, or the largest below it at which `txt` fits `width` px.
-int comp_fit(GContext *ctx, const char *txt, int size, int width);
-int comp_clip(GContext *ctx, char *txt, int size, int min, int width);
+int comp_fit(const char *txt, int size, int width);
+int comp_clip(char *txt, int size, int min, int width);
 // comp_fit() for a text on *s, copied into `buf` (`n` bytes): on the ring, no
 // smaller than COMP_TEXT (or `size`, if smaller), its end cut to "..." past that.
-int comp_fit_text(GContext *ctx, const Slot *s, char *buf, size_t n, const char *txt, int size, int width);
+int comp_fit_text(const Slot *s, char *buf, size_t n, const char *txt, int size, int width);
 // Text centered on c, `size` at most, shrunk to fit `width`.
 void center_fit_text(GContext *ctx, const char *txt, GPoint c, int size, int width, GColor color);
 

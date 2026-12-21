@@ -45,7 +45,7 @@ static void ring_calendar(GContext *ctx, const Slot *slot, const char *wday, tim
   int left = slot_left_end(&b), w = 2 * COMP_TEXT, pitch = w + COMP_GAP;
   int mid = slot_len(&b) / 2, ahead = clamp_i32((mid - w / 2 + COMP_GAP) / pitch, 1, RING_AHEAD);
   int reach = w / 2 + ahead * pitch - COMP_GAP;  // 12 to the last box's end
-  int lead = text_width(ctx, wday, COMP_TEXT) + COMP_GAP + b.thickness / 2;
+  int lead = text_width(wday, COMP_TEXT) + COMP_GAP + b.thickness / 2;
   int shift = RING_ALL ? (w / 2 + pitch + lead - reach) / 2 : 0;
   mid += shift;
   int start = mid - w / 2 - pitch - lead;  // the weekday right before yesterday
@@ -206,7 +206,7 @@ void comp_date_draw(GContext *ctx, const Slot *s, int format) {
     text_draw_along(ctx, head, slot_mid(s, COMP_THUMB + 2), s->center, COMP_TEXT + 2, GColorWhite);
   }
   char fit[sizeof(buf)];
-  int size = comp_fit_text(ctx, s, fit, sizeof(fit), buf, COMP_TEXT + 2, slot_len(s));
+  int size = comp_fit_text(s, fit, sizeof(fit), buf, COMP_TEXT + 2, slot_len(s));
   text_draw_along(ctx, fit, slot_mid(s, 0), s->center, size, GColorWhite);
 }
 
