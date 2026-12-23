@@ -2,7 +2,7 @@
 
 ## 3.3.0
 
-- **Permissions, required and optional:** installing now asks only for what the default face needs: the weather service, your location and health. The rest is optional, to allow then or when Ultra first uses it: the air quality, place-name and city search services, the settings page's font, and your calendar. Each one says what it is for. Needs the Pebble app 1.18.0.1 or later; older ones ask for everything at once.
+- **Permissions, required and optional:** installing now waits only for the weather and city search services, your location and health. The rest is optional, to allow then or when Ultra first uses it: the air quality and place-name services, and your calendar. The settings page's font is optional too, but only asked about when installing. Each one says what it is for. Needs the Pebble app 1.18.0.1 or later; older ones ask for everything at once.
 
 ## 3.2.0
 

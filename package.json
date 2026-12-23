@@ -173,7 +173,7 @@
           ]
         },
         "reason": "To search for a city in the settings",
-        "required": false
+        "required": true
       },
       {
         "name": "Internet",

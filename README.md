@@ -137,7 +137,7 @@ Each one shows a reading from a plugin in the Pebble app 2.0 or later: the built
 The Pebble app sends a reading when it changes; nothing is polled. Without plugins (an older Pebble app), or before the first reading, it shows `--`.
 
 ### Good to know
-- When you install Ultra, the new Pebble app asks for what the default face needs: the weather service, your location and health. The rest is optional, and you can allow it then or when Ultra first uses it: the air quality, place-name and city search services, the settings page's font, and your calendar. A custom complication's site is asked about the first time it is fetched; until you allow it, it shows `--`.
+- When you install Ultra, the new Pebble app asks for the weather and city search services, your location and health. The rest is optional, and you can allow it then or when Ultra first uses it: the air quality and place-name services, and your calendar. The settings page's font is optional too, but is only asked about then; without it the page uses the phone's own font. A custom complication's site is asked about the first time it is fetched; until you allow it, it shows `--`.
 - Weather, rain, humidity, wind, air quality, UV, pressure, elevation, location and sunrise/sunset need location access for the Pebble app and a connection to your phone.
 - Calories come as a total (active and resting, so it grows even with no steps) or active only.
 - **Week** shows the week as seven sections from the day it starts on, lit up to today, with the weekday and the day. **Progress** is a bar of how much of the year, month, week (from the day it starts on) or day is gone.
