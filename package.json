@@ -1,7 +1,7 @@
 {
   "name": "ultra-watchface",
   "author": "Eduardo Chiaro",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "keywords": [
     "watchface",
     "complications",
@@ -116,6 +116,12 @@
           "type": "raw",
           "name": "FONT",
           "file": "fonts/nunito.ffont"
+        },
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
         }
       ]
     },
