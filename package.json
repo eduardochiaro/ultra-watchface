@@ -1,7 +1,7 @@
 {
   "name": "ultra-watchface",
   "author": "Eduardo Chiaro",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "keywords": [
     "watchface",
     "complications",
@@ -129,27 +129,67 @@
         "name": "Internet",
         "parameters": {
           "domains": [
-            "api.open-meteo.com",
-            "air-quality-api.open-meteo.com",
-            "geocoding-api.open-meteo.com",
-            "api.bigdatacloud.net",
+            "api.open-meteo.com"
+          ]
+        },
+        "reason": "To get the weather",
+        "required": true
+      },
+      {
+        "name": "Location",
+        "reason": "Weather and the place name where you are",
+        "required": true
+      },
+      {
+        "name": "Health",
+        "reason": "Steps, distance, heart rate, calories, sleep and active minutes",
+        "required": true
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "air-quality-api.open-meteo.com"
+          ]
+        },
+        "reason": "To get the air quality, when a complication shows it",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "api.bigdatacloud.net"
+          ]
+        },
+        "reason": "To name the place you are in, when a complication shows it",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "geocoding-api.open-meteo.com"
+          ]
+        },
+        "reason": "To search for a city in the settings",
+        "required": false
+      },
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
             "fonts.googleapis.com",
             "fonts.gstatic.com"
           ]
         },
-        "reason": "Weather, air quality, the city search and the place name"
-      },
-      {
-        "name": "Location",
-        "reason": "Weather and the place name where you are"
-      },
-      {
-        "name": "Health",
-        "reason": "Steps, distance, heart rate, calories, sleep and active minutes"
+        "reason": "To load the settings page's font",
+        "required": false
       },
       {
         "name": "Calendar",
-        "reason": "Plugin complications showing your calendar events"
+        "reason": "Plugin complications showing your calendar events",
+        "required": false
       }
     ]
   },

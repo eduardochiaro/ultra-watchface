@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.0
+
+- **Permissions, required and optional:** installing now asks only for what the default face needs: the weather service, your location and health. The rest is optional, to allow then or when Ultra first uses it: the air quality, place-name and city search services, the settings page's font, and your calendar. Each one says what it is for. Needs the Pebble app 1.18.0.1 or later; older ones ask for everything at once.
+
 ## 3.2.0
 
 - **Lighter on the battery:** with the seconds hand on, the hour and minute hands are drawn once a minute, not every second. The Pebble 2 and Pebble 2 Duo keep the drawn face between ticks too, instead of drawing it whole each time. Steps and pulse are listened to only with Battery saver on, sunrise and sunset redraw the face only when their dot moves, and losing the phone redraws it only with Bluetooth shown.
