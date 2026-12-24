@@ -36,6 +36,13 @@ Customizations to consider. Tick one off when it ships, and add it to [CHANGELOG
 - [ ] Bluetooth status
 - [x] Temperature: feels like, and the temperature alone (2.2.0)
 - [ ] Weather: tomorrow's forecast
+- [ ] Last notification's app icon (asked for by a user; after 3.5.0). From the Pebble app's built-in Notifications plugin: `notifications/notification`, newest first, `app` (the name) and `app_icon` (an image, only with `iconPixelSize`). Read in the code of mobileapp 2.2.0, not tried on a phone.
+  - Android only: on an iPhone notifications go straight to the watch, past the Pebble app.
+  - The newest one still in the phone's shade, not the last received: dismissed, the next one shows, or none. Ones muted for the watch count too.
+  - Needs the `Notifications` permission, which is always asked about: optional, for when the complication is picked. Send the watch the icon only, never the text.
+  - Plugin images are new to Ultra: a message, storage and drawing for a 4-bit bitmap. The message has to fit the inbox (536 bytes on the Time and Time Round, 640 on the others).
+  - Pebble 2 and 2 Duo: the app's name instead, color icons may not read in black and white.
+  - The name alone is a smaller first step: Plugins complications already show text, so it should only need the permission.
 - [x] Pressure (2.0.0)
 
 ## Color and themes
