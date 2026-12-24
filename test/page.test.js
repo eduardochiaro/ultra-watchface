@@ -200,6 +200,12 @@ var sent = JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1]));
 assert.strictEqual(sent.SCHEME, 1);
 assert.strictEqual(sent.SLOT_BR, 6);
 
+// White: a gauge's empty part light gray, off a band; icons a step darker; dark schemes as they were
+[[1, '#aaaaaa', '#0055aa'], [0, '#000055', '#55aaff']].forEach(function (v) {
+  load({ settings: { SCHEME: v[0], SLOT_TL: 1, SLOT_TR: 57, RING: 11 }, platform: 'emery' });
+  assert.ok(screen().indexOf('stroke="' + v[1] + '" stroke-width="6"') > 0 && screen().indexOf('fill="' + v[2] + '"') > 0, 'scheme ' + v[0] + ': track and icon');
+});
+
 // Lite: no corners, drawn or offered, sent as none; the dial at its size
 ctx = load({ settings: { SLOT_TL: 1, SLOT_TR: 2, SCHEME: 4, HAND_COLOR: 0xF0 }, platform: 'basalt' });
 svg = screen();

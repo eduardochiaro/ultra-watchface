@@ -787,11 +787,20 @@
 			if (onBand && /^#(\w\w)\1\1$/.test(c)) {
 				return c === C.black ? onBand.fill : onBand.ink;
 			}
+			if (!onBand && scheme === 1 && c === C.track) {
+				return "#aaaaaa";  // a gauge's empty part: near black, it would look full
+			}
 			var t = theme(c, scheme);
 			return onBand && t === onBand.fill ? onBand.ink : t;
 		}
-		// text_color(): text and icons on a band are all in its ink
-		function inked(c) { return onBand ? onBand.ink : T(c); }
+		// text_color(): text and icons on a band are all in its ink; on white, colors go a step darker
+		function inked(c) {
+			if (onBand) {
+				return onBand.ink;
+			}
+			var t = T(c);
+			return c[0] === "!" || scheme !== 1 || /^#(\w\w)\1\1$/.test(t) ? t : shade(t);
+		}
 		function ink(fill) { return light(hexChans(T(fill))) === lightScheme(scheme) ? C.white : C.black; }  // ink_on()
 		function f(n) { return Math.round(n * 100) / 100; }
 		function rad(a) { return a * Math.PI / 180; }
@@ -1336,7 +1345,7 @@
 			// comp_moon_draw: how much is lit, an arrow up while it grows
 			if (id === 35) {
 				var ph = moonPhase(now);
-				iconText(s, "moon", (ph < 0.5 ? "\u25B4" : "\u25BE") + Math.trunc((1 - Math.cos(2 * Math.PI * ph)) * 50) + CORNER_PCT, "#FFFFAA");
+				iconText(s, "moon", (ph < 0.5 ? "\u25B4" : "\u25BE") + Math.trunc((1 - Math.cos(2 * Math.PI * ph)) * 50) + CORNER_PCT, lightScheme(scheme) ? C.yellow : "#FFFFAA");
 			}
 			if (id === 23) {
 				iconText(s, "sun", SUN ? "\u25B4" + sunTime(weather.SUNRISE) + " \u25BE" + sunTime(weather.SUNSET) : "--", C.yellow);
@@ -1925,11 +1934,17 @@
 			35: function (c) {
 				var r = Math.trunc(g.SUB_R * 3 / 4), ph = moonPhase(now), right = ph < 0.5, k = Math.cos(2 * Math.PI * ph);
 				if (lightScheme(scheme)) {
-					disc(c, r + 1, C.lg);
+					disc(c, r + 2, "!" + C.black);
 				}
 				disc(c, r, "!" + C.dg);
 				out.push('<path d="M' + c[0] + " " + (c[1] - r) + "A" + r + " " + r + " 0 0 " + (right ? 1 : 0) + " " + c[0] + " " + (c[1] + r) +
 					"A" + f(r * Math.abs(k)) + " " + r + " 0 0 " + (right === k < 0 ? 1 : 0) + " " + c[0] + " " + (c[1] - r) + 'Z" fill="#ffffff"/>');
+				// CRATERS: each once the light is past it
+				[[-3, -4, 4, 11], [2, -2, 3, 12], [-6, 2, 3, 12], [5, 6, 2, 10], [-1, 8, 1, 9]].forEach(function (v) {
+					if ((right ? v[0] : -v[0]) - v[2] >= v[3] * k) {
+						disc([c[0] + v[0] * r / 12, c[1] + v[1] * r / 12], v[2] * r / 12, "!" + (g.bw ? C.dg : C.lg));
+					}
+				});
 			},
 			10: function (c) {
 				var unit = settings.UNITS === 1 ? "FT" : "M", ux = c[0] + 3, ay = c[1] - 11;

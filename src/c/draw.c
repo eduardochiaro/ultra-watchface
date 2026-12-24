@@ -142,9 +142,22 @@ bool theme_is_on(void) {
   return s_on;
 }
 
-// A text's color: on a band, its ink whatever it is.
+// A text's or icon's color: on a band, its ink whatever it is. On a light
+// background colors go a step darker: thin strokes of a bright one wash out there.
 static GColor text_color(GColor c) {
-  return s_on ? s_on_ink : theme(c);
+  if (s_on) {
+    return s_on_ink;
+  }
+  GColor t = theme(c);
+  bool own = c.a == 2 || g_settings.scheme != SCHEME_LIGHT;  // picked, or the scheme has no colors
+  return own || (t.r == t.g && t.g == t.b) ? t : shade(t);
+}
+
+// Dark on light looks thinner than light on dark: its edges a step heavier (color watches only).
+static void text_fill(FContext *f, GColor color) {
+  GColor c = text_color(color);
+  fctx_set_fill_color(f, c);
+  fctx_set_color_bias(f, theme_light() && !color_light(c) ? 2 : 0);
 }
 
 static GColor scheme_color(GColor c);
@@ -183,6 +196,9 @@ static GColor scheme_color(GColor c) {
   } else if (theme_light() && gcolor_equal(c, GColorYellow)) {
     // Bright yellow washes out on a light background.
     c = GColorChromeYellow;
+  } else if (theme_light() && !s_on && gcolor_equal(c, GColorOxfordBlue)) {
+    // A gauge's empty part: near black, it would look full. A band can be dark: not on one.
+    c = GColorLightGray;
   }
   return c;
 }
@@ -591,7 +607,7 @@ void text_draw(GContext *ctx, const char *txt, GPoint c, int size, GColor color)
   fctx_init_context(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
   fctx_set_offset(&f, FPointI(c.x, c.y));
-  fctx_set_fill_color(&f, text_color(color));
+  text_fill(&f, color);
   fctx_begin_fill(&f);
   fctx_draw_string(&f, txt, s_font, GTextAlignmentCenter, FTextAnchorCapMiddle);
   path_end(&f);
@@ -620,7 +636,7 @@ void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int
   FContext f;
   fctx_init_context(&f, ctx);
   fctx_set_text_cap_height(&f, s_font, size);
-  fctx_set_fill_color(&f, text_color(color));
+  text_fill(&f, color);
   fctx_set_offset(&f, FPointI(center.x, center.y));
   fctx_set_rotation(&f, a);
   fctx_begin_fill(&f);

@@ -302,6 +302,9 @@ void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color
 // in the corner, the text on the arc on its ray from the center. The icon is
 // over `fill` (a glyph of its insides, NULL: none) in `fill_color`.
 void comp_icon_fill_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *fill, GColor fill_color, const char *txt);
+// That icon's grays when what it shows is off: the outline stands out from the background, the fill less.
+#define ICON_OFF      GColorLightGray
+#define ICON_OFF_FILL GColorDarkGray
 // Label along the arc at an end (0 or 100); trims that end of *s to make room.
 void comp_end_label(GContext *ctx, Slot *s, int end, const char *txt);
 // The same at any size and color.

@@ -4,20 +4,20 @@
 // Watch status: lit when on, a gray icon when off. The phone link redraws the
 // face as it changes (ultra-watchface.c); quiet time has no event, so the
 // minute's stamp picks it up. `fill`, if any, is the icon's insides, drawn
-// under it in a light color: `light` when on, light gray when off.
+// under it: `light` when on, ICON_OFF_FILL when off.
 
 // Corner: the icon toward the corner, ON or OFF along the arc.
 static void status_corner(GContext *ctx, const Slot *s, const char *icon, const char *fill, bool on, GColor color, GColor light) {
-  comp_icon_fill_text(ctx, s, icon, on ? color : GColorDarkGray, fill, on ? light : GColorLightGray, word(on ? W_ON : W_OFF));
+  comp_icon_fill_text(ctx, s, icon, on ? color : ICON_OFF, fill, on ? light : ICON_OFF_FILL, word(on ? W_ON : W_OFF));
 }
 
 // Subdial: the icon big, ON or OFF under it.
 static void status_subdial(GContext *ctx, GPoint c, const char *icon, const char *fill, bool on, GColor color, GColor light) {
   GPoint at = GPoint(c.x, c.y - 2);
   if (fill) {
-    text_draw(ctx, fill, at, SUB_R + 2, on ? light : GColorLightGray);
+    text_draw(ctx, fill, at, SUB_R + 2, on ? light : ICON_OFF_FILL);
   }
-  text_draw(ctx, icon, at, SUB_R + 2, on ? color : GColorDarkGray);
+  text_draw(ctx, icon, at, SUB_R + 2, on ? color : ICON_OFF);
   text_draw(ctx, word(on ? W_ON : W_OFF), GPoint(c.x, c.y + SUB_LOW + 2), SUB_SMALL, GColorWhite);
 }
 

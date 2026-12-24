@@ -18,16 +18,28 @@ void comp_moon_draw(GContext *ctx, const Slot *s) {
   int lit = (TRIG_MAX_RATIO - cos_lookup(phase)) * 50 / TRIG_MAX_RATIO;
   char buf[16];
   snprintf(buf, sizeof(buf), "%s%d" CORNER_PCT, phase < TRIG_MAX_ANGLE / 2 ? ICON_UP : ICON_DOWN, lit);
-  comp_icon_text(ctx, s, ICON_MOON, GColorPastelYellow, buf);
+  comp_icon_text(ctx, s, ICON_MOON, theme_light() ? GColorYellow : GColorPastelYellow, buf);
 }
 
 // The moon as it looks tonight, in its own colors in any scheme.
 // ponytail: as seen from the northern hemisphere; mirror it for the southern if wanted.
 void center_moon_draw(GContext *ctx, GPoint c) {
+  // From the center, on a moon of radius 12, and how far the limb is at that height. Uneven, the
+  // big ones run together into a sea: spread evenly they look like a button's holes.
+  static const struct { int8_t x, y, r, limb; } CRATERS[] = { { -3, -4, 4, 11 }, { 2, -2, 3, 12 }, { -6, 2, 3, 12 }, { 5, 6, 2, 10 }, { -1, 8, 1, 9 } };
   const int r = SUB_R * 3 / 4;  // about a weather icon's size
+  int32_t phase = moon_phase();
   if (theme_light()) {
-    disc_fill(ctx, c, r + 1, r + 1, GColorLightGray);  // edge on white
+    disc_fill(ctx, c, r + 2, r + 2, fixed(GColorBlack));  // white on white: a firm edge
   }
   disc_fill(ctx, c, r, r, fixed(GColorDarkGray));
-  moon_fill(ctx, c, r, moon_phase(), fixed(GColorWhite));
+  moon_fill(ctx, c, r, phase, fixed(GColorWhite));
+  // Craters, each once the light is past it. Black and white: in the dark side's pattern.
+  for (unsigned i = 0; i < ARRAY_LENGTH(CRATERS); i++) {
+    int x = CRATERS[i].x, cr = CRATERS[i].r, lit = phase < TRIG_MAX_ANGLE / 2 ? x : -x;
+    if ((lit - cr) * TRIG_MAX_RATIO >= CRATERS[i].limb * cos_lookup(phase)) {
+      disc_fill(ctx, GPoint(c.x + x * r / 12, c.y + CRATERS[i].y * r / 12), cr * r / 12, r,
+                fixed(PBL_IF_COLOR_ELSE(GColorLightGray, GColorDarkGray)));
+    }
+  }
 }

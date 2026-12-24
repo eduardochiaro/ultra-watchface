@@ -13,6 +13,9 @@
 - **Pencil hands:** a new hand style, Line's shape but wider and only its border, so the dial shows through it.
 - **Mix the hands:** turn on **Different minute hand** in the Hands settings to pick one style for the hour hand and another for the minute hand. Either can be None.
 - **Dauphine hands on the Pebble 2 and 2 Duo:** now solid white. Their shaded half was drawn as dots and looked faint.
+- **Easier to read on the White scheme:** small texts are a little heavier on color watches, and icons and colored labels a step darker, so Bluetooth, wind, rain and BPM no longer wash out. The moon has a firm black edge. The empty part of a gauge is light gray, not near black.
+- **Moon phase:** craters on the lit part of the moon, in every color scheme.
+- **Clearer "off" icons:** Quiet Time, Bluetooth and the alarm, when off, have an outline that stands out from the background in every color scheme. It was the faint part.
 - **Lighter:** Ultra takes about 6 KB less memory on every watch, so the Time and Time Round can keep a finished face in memory with more settings instead of drawing it again every minute, which saves battery. The download is 40% smaller, and the settings page the phone opens 20%.
 - **Settings page:** the button back to Settings stays on screen while a section scrolls, and long section titles no longer run under Save.
 - **Fixed:** on the Rectangular ring, ticks next to a corner could sit up to 3 pixels off the edge.
