@@ -1,4 +1,5 @@
 #include "complications.h"
+#include "../message.h"
 
 // Custom API complications. The phone fetches each one's URL and fills in its
 // patterns (src/pkjs/api.js); the watch keeps the result and draws it. Plugin
@@ -21,59 +22,62 @@ typedef struct {
   uint8_t color;        // GColor8 argb picked for it, 0 = the accent (chrome yellow, themed)
 } Api;
 
-static Api s_api[API_ALL];
+// Each from the first time it is drawn or received: most faces show none or
+// one, and all of them are 1KB. NULL: not yet.
+static Api *s_api[API_ALL];
 
-void api_init(void) {
-  for (int i = 0; i < API_ALL; i++) {
+// Number `i`, what flash has of it the first time; NULL only with no memory left.
+static Api *api_load(int i) {
+  if (!s_api[i] && (s_api[i] = calloc(1, sizeof(Api)))) {
     // ponytail: one saved before text[] grew is dropped; the phone sends it again.
     if (persist_get_size(PK_API + i) == (int)sizeof(Api)) {
-      persist_read_data(PK_API + i, &s_api[i], sizeof(Api));
-    } else if (persist_exists(PK_API + i)) {
+      persist_read_data(PK_API + i, s_api[i], sizeof(Api));
+    } else {
       persist_delete(PK_API + i);
     }
   }
+  return s_api[i];
+}
+
+// The same to draw: an empty one if there is no memory.
+static const Api *api_get(int i) {
+  static const Api NONE;
+  const Api *a = api_load(i);
+  return a ? a : &NONE;
+}
+
+void api_init(void) {
   // ponytail: the old layout's values are gone, the phone sends the API ones again when it connects.
   for (int i = 0; i < API_MAX; i++) {
-    if (persist_exists(PK_API_OLD + i)) {
-      persist_delete(PK_API_OLD + i);
-    }
+    persist_delete(PK_API_OLD + i);
   }
-  if (persist_exists(PK_EVENT_OLD)) {
-    persist_delete(PK_EVENT_OLD);
-  }
+  persist_delete(PK_EVENT_OLD);
 }
 
 bool api_handle_message(DictionaryIterator *iter, bool *changed) {
-  Tuple *t = dict_find(iter, MESSAGE_KEY_API_INDEX);
-  if (!t) {
+  int32_t i, v;
+  if (!message_int(iter, MESSAGE_KEY_API_INDEX, &i)) {
     return false;
   }
-  int i = t->value->int32;
-  if (i < 0 || i >= API_ALL) {
+  Api *a = i < 0 || i >= API_ALL ? NULL : api_load(i);
+  if (!a) {
     *changed = false;
     return true;
   }
-  Api *a = &s_api[i], old = *a;
-  if ((t = dict_find(iter, MESSAGE_KEY_API_TYPE))) {
-    a->type = t->value->int32;
+  Api old = *a;
+  if (message_int(iter, MESSAGE_KEY_API_TYPE, &v)) {
+    a->type = v;
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_API_PCT))) {
-    a->pct = clamp_i32(t->value->int32, -1, 100);
+  if (message_int(iter, MESSAGE_KEY_API_PCT, &v)) {
+    a->pct = clamp_i32(v, -1, 100);
   }
-  if ((t = dict_find(iter, MESSAGE_KEY_API_COLOR))) {
-    a->color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
+  if (message_int(iter, MESSAGE_KEY_API_COLOR, &v)) {
+    a->color = v ? v | 0xC0 : 0;
   }
-  const struct { uint32_t key; char *dst; size_t size; } texts[] = {
-    { MESSAGE_KEY_API_NAME, a->name, sizeof(a->name) },
-    { MESSAGE_KEY_API_TEXT, a->text, sizeof(a->text) },
-    { MESSAGE_KEY_API_MIN,  a->min,  sizeof(a->min) },
-    { MESSAGE_KEY_API_MAX,  a->max,  sizeof(a->max) },
-  };
-  for (unsigned n = 0; n < ARRAY_LENGTH(texts); n++) {
-    if ((t = dict_find(iter, texts[n].key)) && t->type == TUPLE_CSTRING) {
-      strncpy(texts[n].dst, t->value->cstring, texts[n].size - 1);  // the last byte stays 0
-    }
-  }
+  message_text(iter, MESSAGE_KEY_API_NAME, a->name, sizeof(a->name));
+  message_text(iter, MESSAGE_KEY_API_TEXT, a->text, sizeof(a->text));
+  message_text(iter, MESSAGE_KEY_API_MIN, a->min, sizeof(a->min));
+  message_text(iter, MESSAGE_KEY_API_MAX, a->max, sizeof(a->max));
   // The same reading again (a resend after a lost reply): no flash write, no redraw.
   *changed = memcmp(&old, a, sizeof(Api)) != 0;
   if (*changed) {
@@ -90,6 +94,13 @@ int api_index(ComplicationId id) {
     return API_MAX + id - COMP_PLUGIN;
   }
   return -1;
+}
+
+void api_ready(ComplicationId id) {
+  int i = api_index(id);
+  if (i >= 0) {
+    api_load(i);
+  }
 }
 
 static const char *api_text(const Api *a) {
@@ -116,7 +127,7 @@ static void six_bands(Band six[6], GColor ink) {
 // "HEAD value". Text: like the countdown, the value along the arc and the
 // header curved beside it, toward the corner; along a slot there is no room there: "HEAD value".
 void comp_api_draw(GContext *ctx, const Slot *s, int i) {
-  const Api *a = &s_api[i];
+  const Api *a = api_get(i);
   char buf[sizeof(a->name) + sizeof(a->text)];
   snprintf(buf, sizeof(buf), "%s%s%s", a->name, a->name[0] ? " " : "", api_text(a));
   GColor ink = api_ink(a);
@@ -146,7 +157,7 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i) {
 }
 
 void center_api_draw(GContext *ctx, GPoint c, int i) {
-  const Api *a = &s_api[i];
+  const Api *a = api_get(i);
   int inner = 2 * SUB_R - SUB_T - 4;  // inside the ring
   GColor ink = api_ink(a);
   Band six[6];

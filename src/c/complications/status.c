@@ -8,7 +8,7 @@
 
 // Corner: the icon toward the corner, ON or OFF along the arc.
 static void status_corner(GContext *ctx, const Slot *s, const char *icon, const char *fill, bool on, GColor color, GColor light) {
-  comp_icon_fill_text(ctx, s, icon, on ? color : GColorDarkGray, fill, on ? light : GColorLightGray, on ? words()->on : words()->off);
+  comp_icon_fill_text(ctx, s, icon, on ? color : GColorDarkGray, fill, on ? light : GColorLightGray, word(on ? W_ON : W_OFF));
 }
 
 // Subdial: the icon big, ON or OFF under it.
@@ -18,7 +18,7 @@ static void status_subdial(GContext *ctx, GPoint c, const char *icon, const char
     text_draw(ctx, fill, at, SUB_R + 2, on ? light : GColorLightGray);
   }
   text_draw(ctx, icon, at, SUB_R + 2, on ? color : GColorDarkGray);
-  text_draw(ctx, on ? words()->on : words()->off, GPoint(c.x, c.y + SUB_LOW + 2), SUB_SMALL, GColorWhite);
+  text_draw(ctx, word(on ? W_ON : W_OFF), GPoint(c.x, c.y + SUB_LOW + 2), SUB_SMALL, GColorWhite);
 }
 
 void comp_bluetooth_draw(GContext *ctx, const Slot *s) {

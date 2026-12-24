@@ -1,6 +1,7 @@
 #include "weather.h"
 #include "draw.h"
 #include "lang.h"
+#include "message.h"
 
 // Bumped when Weather changes shape. Fields added at the end don't count: a
 // shorter saved copy leaves them as initialized below.
@@ -12,52 +13,30 @@ void weather_init(void) {
   persist_read_data(PK_WEATHER, &g_weather, sizeof(g_weather));
 }
 
+#define FIELD(key, field) { MESSAGE_KEY_##key, offsetof(Weather, field) }
+static const struct { uint16_t key; uint8_t at; } FIELDS[] = {  // int16_t each
+  FIELD(TEMP, temp), FIELD(TEMP_MIN, temp_min), FIELD(TEMP_MAX, temp_max), FIELD(RAIN, rain), FIELD(AQI, aqi),
+  FIELD(UV, uv), FIELD(HUMIDITY, humidity), FIELD(CONDITION, condition), FIELD(ELEVATION, elevation),
+  FIELD(SUNRISE, sunrise), FIELD(SUNSET, sunset), FIELD(WIND, wind), FIELD(WIND_DIR, wind_dir),
+  FIELD(PRESSURE, pressure), FIELD(FEELS, feels),
+};
+
 bool weather_handle_message(DictionaryIterator *iter, bool *changed) {
-  Tuple *t = dict_find(iter, MESSAGE_KEY_TEMP);
-  if (!t) {
+  int32_t v;
+  if (!message_int(iter, MESSAGE_KEY_TEMP, &v)) {
     return false;
   }
   Weather old = g_weather;
-  g_weather.temp = t->value->int32;
-  const struct { uint32_t key; int16_t *dst; } fields[] = {
-    { MESSAGE_KEY_TEMP_MIN, &g_weather.temp_min },
-    { MESSAGE_KEY_TEMP_MAX, &g_weather.temp_max },
-    { MESSAGE_KEY_RAIN,     &g_weather.rain },
-    { MESSAGE_KEY_AQI,      &g_weather.aqi },
-    { MESSAGE_KEY_UV,       &g_weather.uv },
-    { MESSAGE_KEY_HUMIDITY, &g_weather.humidity },
-    { MESSAGE_KEY_CONDITION, &g_weather.condition },
-    { MESSAGE_KEY_ELEVATION, &g_weather.elevation },
-    { MESSAGE_KEY_SUNRISE,  &g_weather.sunrise },
-    { MESSAGE_KEY_SUNSET,   &g_weather.sunset },
-    { MESSAGE_KEY_WIND,     &g_weather.wind },
-    { MESSAGE_KEY_WIND_DIR, &g_weather.wind_dir },
-    { MESSAGE_KEY_PRESSURE, &g_weather.pressure },
-    { MESSAGE_KEY_FEELS,    &g_weather.feels },
-  };
-  for (unsigned i = 0; i < ARRAY_LENGTH(fields); i++) {
-    Tuple *f = dict_find(iter, fields[i].key);
-    if (f) {
-      *fields[i].dst = f->value->int32;
+  for (unsigned i = 0; i < ARRAY_LENGTH(FIELDS); i++) {
+    if (message_int(iter, FIELDS[i].key, &v)) {
+      *(int16_t *)((uint8_t *)&g_weather + FIELDS[i].at) = v;
     }
   }
   // Left as they were when the phone couldn't name the place.
-  const struct { uint32_t key; char *dst; size_t size; } texts[] = {
-    { MESSAGE_KEY_LOCATION,      g_weather.place,      sizeof(g_weather.place) },
-    { MESSAGE_KEY_LOCATION_CODE, g_weather.place_code, sizeof(g_weather.place_code) },
-  };
-  for (unsigned i = 0; i < ARRAY_LENGTH(texts); i++) {
-    Tuple *f = dict_find(iter, texts[i].key);
-    if (f && f->type == TUPLE_CSTRING) {
-      strncpy(texts[i].dst, f->value->cstring, texts[i].size - 1);
-      texts[i].dst[texts[i].size - 1] = '\0';
-    }
-  }
-  Tuple *r = dict_find(iter, MESSAGE_KEY_RAIN_START);
-  if (r) {
-    g_weather.rain_start = r->value->int32;
-  }
-  r = dict_find(iter, MESSAGE_KEY_RAIN_HOURS);
+  message_text(iter, MESSAGE_KEY_LOCATION, g_weather.place, sizeof(g_weather.place));
+  message_text(iter, MESSAGE_KEY_LOCATION_CODE, g_weather.place_code, sizeof(g_weather.place_code));
+  message_int(iter, MESSAGE_KEY_RAIN_START, &g_weather.rain_start);
+  Tuple *r = dict_find(iter, MESSAGE_KEY_RAIN_HOURS);
   if (r && r->type == TUPLE_BYTE_ARRAY) {
     memset(g_weather.rain_hours, 0, sizeof(g_weather.rain_hours));
     memcpy(g_weather.rain_hours, r->value->data, r->length < RAIN_HOURS ? r->length : RAIN_HOURS);
@@ -89,5 +68,5 @@ const char *weather_icon(void) {
 }
 
 const char *weather_name(void) {
-  return words()->weather[g_weather.condition];
+  return word(W_WEATHER + g_weather.condition);
 }

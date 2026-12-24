@@ -73,7 +73,8 @@ void rect_fill(GContext *ctx, GRect rect, int r, GColor color);
 // circle full. Lit on the right while it grows.
 void moon_fill(GContext *ctx, GPoint c, int r, int32_t phase, GColor color);
 // Rounded bar on the ray from `c` at `angle`, from r0 to r1 px out, `w` wide.
-void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, GColor color);
+// `edge` 0: solid, else only a border that thick, see-through inside.
+void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, int edge, GColor color);
 // The dial's ring as a rounded rect `hw` x `hh` px from the center, corners rounded
 // by `rc`, instead of a circle: `out` px from the center on the circle is its edge,
 // and less is that much further in. out 0: round again. ray_ticks, ring_point and

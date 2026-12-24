@@ -1,7 +1,7 @@
 {
   "name": "ultra-watchface",
   "author": "Eduardo Chiaro",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "keywords": [
     "watchface",
     "complications",
@@ -108,7 +108,9 @@
       "FEELS",
       "SLOT_RING",
       "TEXT_RING",
-      "ZONE_RING"
+      "ZONE_RING",
+      "MINUTE_HANDS",
+      "NIGHT_COLOR"
     ],
     "resources": {
       "media": [
@@ -116,6 +118,11 @@
           "type": "raw",
           "name": "FONT",
           "file": "fonts/nunito.ffont"
+        },
+        {
+          "type": "raw",
+          "name": "WORDS",
+          "file": "words.bin"
         },
         {
           "type": "bitmap",

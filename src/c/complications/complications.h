@@ -157,6 +157,9 @@ void comp_api_draw(GContext *ctx, const Slot *s, int i);  // i: from api_index()
 // Its index for a complication, -1 for one that isn't either.
 int api_index(ComplicationId id);
 void api_init(void);
+// Loads what flash has for it, if it is one. Before drawing: reading flash from
+// inside a complication's draw, the 2KB stack is nearly used up.
+void api_ready(ComplicationId id);
 // True when the message carried one; *changed then says whether it differs
 // from what the watch had.
 bool api_handle_message(DictionaryIterator *iter, bool *changed);

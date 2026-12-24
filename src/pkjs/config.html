@@ -34,7 +34,9 @@
 	::placeholder { color: #45484e; opacity: 1; }
 	button { cursor: pointer; }
 	button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-	h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+	h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+	/* A title still too wide at its smallest: see fitTitle() */
+	h1.tight { -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
 	h2 { margin: 0 0 12px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
 	.soft { color: var(--soft); font-size: 14px; }
 	.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
@@ -45,11 +47,13 @@
 	.top > div { max-width: 30rem; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 	.about { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.about .soft { font-size: 13px; }
-	.crumb { max-width: 30rem; margin: 0 auto; padding: 16px 16px 0; }
-	.crumb ~ .page { padding-top: 16px; }
-	.back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 10px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--accent); font-size: 16px; font-weight: 800; }
-	#save { flex-shrink: 0; align-self: flex-start; min-width: 72px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: #141414; font-size: 15px; font-weight: 800; }
+	.side { flex-shrink: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+	.back { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--accent); }
+	#save { min-width: 72px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--accent); color: #141414; font-size: 15px; font-weight: 800; }
 	.bezel { flex-shrink: 0; padding: 6px; background: #202226; border: 1px solid var(--edge); border-radius: 17px; }
+	/* Small phones: room for the title */
+	@media (max-width: 389px) { .top > div { gap: 10px; } #save { padding: 0 12px; } }
+	@media (max-width: 339px) { .bezel { zoom: .7; } }
 	.screen { overflow: hidden; line-height: 0; border-radius: 3px; }
 	.round, .round .screen { border-radius: 50%; }
 	.screen svg { display: block; font-family: Nunito, sans-serif; font-weight: 700; }
@@ -147,13 +151,13 @@
 			<span class="soft" id="caption"></span>
 			<span class="soft" id="status"></span>
 		</div>
-		<button type="button" id="save">Save</button>
+		<div class="side">
+			<button type="button" id="save">Save</button>
+			<!-- On a page only. No text: beside the preview there is no room for it -->
+			<button type="button" class="back" id="back" aria-label="Settings" hidden><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4L6 9l5 5"/></svg></button>
+		</div>
 	</div>
 </header>
-<!-- On a page only, at the top of its content -->
-<nav class="crumb" id="crumb" hidden>
-	<button type="button" class="back" id="back"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4L6 9l5 5"/></svg>Settings</button>
-</nav>
 
 <main id="home">
 	<section>
@@ -317,8 +321,12 @@
 		</div>
 		<div class="card colors" id="band-row" hidden>
 			<details class="row">
-				<summary>Band<span class="chip" id="band-chip"></span></summary>
+				<summary><span id="band-label">Band</span><span class="chip" id="band-chip"></span></summary>
 				<div class="palette" data-color="BAND_COLOR" role="group" aria-label="Ring band color"></div>
+			</details>
+			<details class="row" id="night-row" hidden>
+				<summary>Night<span class="chip" id="night-chip"></span></summary>
+				<div class="palette" data-color="NIGHT_COLOR" role="group" aria-label="Night band color"></div>
 			</details>
 		</div>
 	</div>
@@ -326,7 +334,21 @@
 
 <section class="page" id="page-hands" data-title="Hands" hidden>
 	<div>
+		<h2 id="hour-title">Hour</h2>
 		<div class="grid hands" id="hands" role="group" aria-label="Hand style"></div>
+		<div class="card colors">
+			<div class="row">
+				<div>
+					<b id="mix-label">Different minute hand</b>
+					<small>Pick a style for each hand.</small>
+				</div>
+				<button type="button" class="switch" id="mix" role="switch" aria-labelledby="mix-label"><i></i></button>
+			</div>
+		</div>
+		<div id="minute-row" style="margin-top: 20px" hidden>
+			<h2>Minute</h2>
+			<div class="grid hands" id="minute-hands" role="group" aria-label="Minute hand style"></div>
+		</div>
 		<div id="hand-colors">
 			<div class="card colors">
 				<details class="row">
@@ -362,6 +384,7 @@
 	</div>
 </section>
 
+<script src="face.js"></script>
 <script src="i18n.js"></script>
 <script src="config.js"></script>
 <script>
@@ -544,7 +567,7 @@
 	}
 	if (g.bw) {
 		settings.SCHEME = lightScheme(settings.SCHEME) ? 3 : 2;  // black on white, white on black
-		settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = 0;
+		settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = settings.NIGHT_COLOR = 0;
 	}
 	var C = { black: "#000000", white: "#FFFFFF", dg: "#555555", lg: "#AAAAAA", track: "#000055", green: "#00FF00",
 		accent: "#FFAA00", picton: "#55AAFF", red: "#FF0000", celeste: "#AAFFFF", melon: "#FFAAAA",
@@ -644,7 +667,7 @@
 		return (fx ? "!" : "") + css(hexChans(fx ? c.slice(1) : c).map(function (v) { return v ? v - 1 : 0; }));
 	}
 	// HAND_* in ultra-watchface.c
-	var HAND_STEM = PX(12), HAND_STEM_W = 2, HAND_W = PX(8), HAND_EDGE = 2;
+	var HAND_STEM = PX(12), HAND_STEM_W = 2, HAND_W = PX(8), HAND_EDGE = 2, PENCIL_W = 2 * PX(6), PENCIL_EDGE = PX(3);
 	// The hand styles as the buttons show them, pointing right. Index = HANDS value.
 	var HAND_ICONS = ['<path d="M3 6H45" stroke-width="5"/>',
 		'<path d="M2 6H12" stroke-width="2"/><rect x="12" y="2" width="34" height="8" rx="4" fill="currentColor" stroke="none"/>',
@@ -652,7 +675,8 @@
 		'<path d="M2 6H12" stroke-width="2"/><path d="M12 4L14 2H38L46 6L38 10H14L12 8Z" fill="currentColor" stroke="none"/>',
 		'<path d="M2 6H12" stroke-width="2"/><path d="M12 6L20 1L46 5V7L20 11Z" fill="currentColor" stroke="none"/>',
 		'<path d="M2 6L12 1L46 6L12 11Z" fill="currentColor" stroke="none" opacity=".5"/><path d="M2 6L12 1L46 6Z" fill="currentColor" stroke="none"/>',
-		'<path d="M3 6H45" stroke-width="2" stroke-dasharray="1 6"/>'];
+		'<path d="M3 6H45" stroke-width="2" stroke-dasharray="1 6"/>',
+		'<rect x="3" y="1.5" width="42" height="9" rx="4.5" stroke-width="2.5"/>'];
 
 	// Weather is stored in the unit it was fetched in
 	function temp(t) {
@@ -1321,10 +1345,11 @@
 
 		// RING_OUT.. and reach() in ultra-watchface.c: the empty center's radius and how far each hand runs, per ring
 		var OUT = g.DIAL_R + 4, MIN_TICK = PX(8), CHR_BAND = PX(22), CHR_INSET = PX(4), secondCol = handColor("SECOND_COLOR", C.accent);
-		var sport = settings.RING === 2, tachy = settings.RING === 5, compass = settings.RING === 6, banded = sport || tachy || compass || settings.RING === 3;
+		var sport = settings.RING === 2, tachy = settings.RING === 5, compass = settings.RING === 6, dive = settings.RING === 7, railroad = settings.RING === 8,
+			day24 = settings.RING === 9, markers = settings.RING === 10, standard = settings.RING === 11, banded = [0, 1, 4, 8].indexOf(settings.RING) < 0;
 		var reach = settings.RING === 1 ? { center: OUT - MIN_TICK - 4, hour: Math.floor((OUT - MIN_TICK - 10) * 8.5 / 10), minute: OUT - MIN_TICK, second: OUT - MIN_TICK / 2 } :
 			banded ? { center: OUT - CHR_BAND - CHR_INSET, hour: OUT - CHR_BAND - CHR_INSET - 3, minute: OUT - 4, second: OUT } :
-			{ center: g.INNER_R, hour: g.INNER_R - 8, minute: g.NUM_R_BIG - g.NUM_BIG / 2, second: g.DIAL_R - 10 };
+			{ center: railroad ? g.NUM_R_BIG - Math.trunc(g.NUM_BIG / 2) - 2 : g.INNER_R, hour: g.INNER_R - 8, minute: g.NUM_R_BIG - g.NUM_BIG / 2, second: g.DIAL_R - 10 };
 		// ring_shape(): the rectangular ring, the screen's edge 2px in, its corners rounded 14px
 		var SQ = g.lite && !g.round && settings.SQUARE ? { hw: g.w / 2 - 2, hh: g.h / 2 - 2, rc: 14 } : null;
 		// The rounded rect `r` stands for: OUT - r px in, its corners rounding less, 4px at least
@@ -1363,8 +1388,13 @@
 		// ticks `step` degrees apart. onBand: drawn in the band's ink. Text gets up to
 		// half the ring, a bar or gauge a third; it hides what it reaches and 4px more.
 		var bandIn = OUT - CHR_BAND - CHR_INSET, tachOut = OUT - PX(7) - 2, bandFill = handColor("BAND_COLOR", C.white);
+		// accent_band(), night_band()
+		var accentBand = handColor("BAND_COLOR", secondCol), nightBand = handColor("NIGHT_COLOR", T(accentBand) === T(C.white) ? C.black : C.white), bandMid = Math.trunc((bandIn + OUT) / 2);
 		var track = settings.RING === 1 ? { r: OUT - MIN_TICK / 2, in: OUT - MIN_TICK - 1, out: OUT + 1, step: 6, fill: C.black } :
-			tachy ? { r: Math.trunc((bandIn + tachOut) / 2), in: bandIn, out: tachOut, step: 0, fill: handColor("BAND_COLOR", secondCol), onBand: true } :
+			tachy ? { r: Math.trunc((bandIn + tachOut) / 2), in: bandIn, out: tachOut, step: 0, fill: accentBand, onBand: true } :
+			markers || standard ? { r: bandMid, in: bandIn, out: OUT + 1, step: 6, fill: C.black } :
+			dive ? { r: bandMid, in: bandIn, out: OUT, step: 6, fill: accentBand, onBand: true } :
+			day24 ? { r: bandMid, in: bandIn, out: OUT, step: 0, fill: nightBand, onBand: true } :
 			sport ? { r: OUT - Math.trunc(CHR_BAND / 2), in: OUT - CHR_BAND, out: OUT, step: 3, fill: bandFill, onBand: true } :
 			banded ? { r: Math.trunc((bandIn + OUT) / 2), in: bandIn, out: OUT, step: compass ? 5 : 3, fill: bandFill, onBand: true } :
 			{ r: Math.min(g.NUM_R_BIG, g.DIAL_R - 10 - Math.trunc((g.TEXT + 2) / 2)), in: 0, out: 0, step: 0 };
@@ -1408,8 +1438,128 @@
 		function hides(a, r, half) {
 			return gap > 0 && Math.abs(((a % 360) + 540) % 360 - 180) - half / r * 180 / Math.PI < gap;
 		}
+		// ring_sector(): the ring from `to` px out in to `from`, along the rounded rect on the rectangular ring
+		function sector(from, to, a0, a1, c) {
+			var mr = (from + to) / 2, d = arc(mr, a0, a1);
+			if (SQ) {
+				for (var pts = [], n = Math.ceil(a1 - a0), k = 0; k <= n; k++) {
+					pts.push(R(a0 + (a1 - a0) * k / n, mr).map(f).join(" "));
+				}
+				d = "M" + pts.join("L");
+			}
+			out.push('<path d="' + d + '" fill="none" stroke="' + T(c) + '" stroke-width="' + (to - from) + '"/>');
+		}
+		// ring_poly(): points as [px out, px across], `r` out sitting where the ring is that far out
+		function ringPoly(a, r, pts, c) {
+			var on = R(a, r), dx = cx, dy = cy;
+			if (SQ) {  // square to the side it is on, clear of the corners
+				var q = inset(r), keep = 4 + PX(8), hw = q.hw - keep, hh = q.hh - keep, x = on[0] - cx, y = on[1] - cy;
+				if (Math.abs(y) >= q.hh - 1) {
+					a = y < 0 ? 0 : 180;
+					x = Math.max(-hw, Math.min(hw, x));
+				} else {
+					a = x > 0 ? 90 : 270;
+					y = Math.max(-hh, Math.min(hh, y));
+				}
+				var out0 = P(a, r, [0, 0]);
+				dx += x - out0[0];
+				dy += y - out0[1];
+			}
+			out.push('<polygon points="' + pts.map(function (p) { return f(dx + p[1]) + "," + f(dy - p[0]); }).join(" ") +
+				'" transform="rotate(' + f(a) + " " + f(dx) + " " + f(dy) + ')" fill="' + T(c) + '"/>');
+		}
+		// draw_triangle(): at 12, pointing in; not under the ring complication
+		function triangle(from, to, half, c) {
+			if (!gap) {
+				ringPoly(0, OUT, [[to, -half], [to, half], [from, 0]], c);
+			}
+		}
 		var i, hour;
-		if (settings.RING === 1) {
+		if (dive) {
+			// draw_dive: the first 15 minutes ticked, a bar and 10..50 in turn
+			var diveInk = ink(accentBand);
+			rring((bandIn + OUT) / 2, accentBand, OUT - bandIn);
+			for (i = 1; i < 15; i++) {
+				if (i % 5) {
+					stroke(seg(R(i * 6, OUT - PX(7)), R(i * 6, OUT - 1)), diveInk, 1);
+				}
+			}
+			triangle(bandIn + PX(5), OUT - PX(3), PX(9), diveInk);
+			for (i = 1; i < 12; i++) {
+				if (i % 2) {
+					// ponytail: butt ends, as the watch's; stroke() rounds them
+					out.push('<path d="' + seg(R(i * 30, bandIn + PX(5)), R(i * 30, OUT - PX(4))) + '" fill="none" stroke="' + T(diveInk) + '" stroke-width="' + PX(4) + '"/>');
+				} else if (!hides(i * 30, bandMid, width(String(i * 5), g.CHRONO_NUM + 2) / 2)) {
+					text(String(i * 5), R(i * 30, bandMid), g.CHRONO_NUM + 2, diveInk, turn(i <= 3 || i >= 9 ? i * 30 : i * 30 + 180));
+				}
+			}
+		} else if (railroad) {
+			// draw_railroad: ticks between two lines, 1..12 upright inside, one size
+			rring(OUT, g.bw ? C.white : C.lg, 1);
+			rring(OUT - MIN_TICK, g.bw ? C.white : C.lg, 1);
+			for (i = 0; i < 60; i++) {
+				hour = i % 5 === 0;
+				stroke(seg(R(i * 6, OUT - MIN_TICK), R(i * 6, OUT)), hour ? C.white : C.lg, hour ? 3 : 1);
+			}
+			for (i = 1; i <= 12; i++) {
+				if (!hides(i * 30, g.NUM_R_BIG, width(String(i), g.NUM_BIG) / 2)) {
+					text(String(i), R(i * 30, g.NUM_R_BIG), g.NUM_BIG, i % 3 === 0 || lightScheme(scheme) ? C.white : C.lg, 0);
+				}
+			}
+		} else if (day24) {
+			// draw_24h: night on top, day below, 2..24 and a dot between each, a notch at the time
+			var at24 = bandMid + PX(4), m24 = now.getHours() * 60 + Math.floor(now.getMinutes() / 10) * 10;
+			sector(bandIn, OUT, -98.5, 98.5, nightBand);
+			if (T(nightBand) === T(C.black)) {
+				sector(OUT - 1, OUT, -98.5, 98.5, C.white);
+				sector(bandIn, bandIn + 1, -98.5, 98.5, C.white);
+			}
+			sector(bandIn, OUT, 97.5, 262.5, accentBand);
+			for (i = 1; i <= 24; i++) {
+				var ink24 = ink(i > 6 && i < 18 ? accentBand : nightBand);
+				if (i % 2 && !hides(i * 15, at24, 2)) {
+					disc(R(i * 15, at24), PX(2), ink24);
+				} else if (i % 2 === 0 && !hides(i * 15, at24, width(String(i), g.CHRONO_NUM) / 2)) {
+					text(String(i), R(i * 15, at24), g.CHRONO_NUM, ink24, turn(i <= 6 || i >= 18 ? i * 15 : i * 15 + 180));
+				}
+			}
+			if (!hides(m24 / 4, bandIn, PX(8))) {
+				var edge24 = T(m24 > 390 && m24 < 1050 ? accentBand : nightBand) === T(C.black);
+				ringPoly(m24 / 4, bandIn, [[bandIn - 1, -PX(8)], [bandIn - 1, PX(8)], [bandIn + PX(9), 0]], edge24 ? C.white : C.black);
+				if (edge24) {
+					ringPoly(m24 / 4, bandIn, [[bandIn - 3, -PX(8)], [bandIn - 3, PX(8)], [bandIn + PX(9) - 2, 0]], C.black);
+				}
+			}
+		} else if (markers) {
+			// draw_markers: a dot an hour, bars at 3, 6 and 9, a triangle at 12
+			var mkIn = bandIn + PX(4), mkOut = OUT - PX(2), mkH = PX(3);
+			for (i = 0; i < 60; i++) {
+				stroke(seg(R(i * 6, OUT - PX(4)), R(i * 6, OUT)), C.lg, 1);
+			}
+			for (i = 1; i < 12; i++) {
+				if (hides(i * 30, OUT - PX(11), PX(5))) {
+					continue;
+				}
+				if (i % 3 === 0) {
+					ringPoly(i * 30, OUT, [[mkIn, -mkH], [mkOut, -mkH], [mkOut, mkH], [mkIn, mkH]], C.white);
+				} else {
+					disc(R(i * 30, OUT - PX(11)), PX(5), C.white);
+				}
+			}
+			triangle(mkIn - PX(2), mkOut, PX(10), C.white);
+		} else if (standard) {
+			// draw_standard: 12, 3, 6 and 9, a shorter line outside each, a short line at the other hours
+			var stdR = Math.trunc((bandIn + OUT - PX(4)) / 2);
+			for (i = 0; i < 60; i++) {
+				stroke(seg(R(i * 6, OUT - PX(4)), R(i * 6, OUT)), C.lg, 1);
+			}
+			for (i = 1; i <= 12; i++) {
+				out.push('<path d="' + seg(R(i * 30, OUT - (i % 3 ? PX(14) : PX(6))), R(i * 30, OUT)) + '" fill="none" stroke="' + T(C.white) + '" stroke-width="' + PX(4) + '"/>');
+				if (i % 3 === 0 && !hides(i * 30, stdR, width(String(i), g.NUM_BIG) / 2)) {
+					text(String(i), R(i * 30, stdR), g.NUM_BIG, C.white, 0);
+				}
+			}
+		} else if (settings.RING === 1) {
 			// draw_minimal
 			for (i = 0; i < 60; i++) {
 				hour = i % 5 === 0;
@@ -1422,7 +1572,7 @@
 				hour = i % 5 === 0;
 				stroke(seg(R(i * 6, OUT - TACH_TICK), R(i * 6, OUT)), hour ? C.white : C.lg, hour ? 3 : 1);
 			}
-			var tachCol = handColor("BAND_COLOR", secondCol), tachInk = ink(tachCol);
+			var tachCol = accentBand, tachInk = ink(tachCol);
 			rring(tachOut - tachW / 2, tachCol, tachW);
 			// ponytail: straight, turned as a whole; the watch curves each digit
 			for (i = 10; i <= 60; i += 10) {
@@ -1506,15 +1656,7 @@
 		// The ring complication over the dial, its band cleared first
 		if (gap) {
 			if (track.out > track.in) {
-				// ring_sector(): along the rounded rect on the rectangular ring
-				var mr = (track.in + track.out) / 2, band = arc(mr, -gap, gap);
-				if (SQ) {
-					for (var pts = [], sa = -gap; sa <= gap + 1e-9; sa += gap / 12) {
-						pts.push(R(sa, mr).map(f).join(" "));
-					}
-					band = "M" + pts.join("L");
-				}
-				out.push('<path d="' + band + '" fill="none" stroke="' + T(track.fill) + '" stroke-width="' + (track.out - track.in) + '"/>');
+				sector(track.in, track.out, -gap, gap, track.fill);
 			}
 			onBand = track.onBand ? { fill: T(track.fill), ink: T(ink(track.fill)) } : null;
 			ringDraw(ringAt);
@@ -1819,25 +1961,30 @@
 		// draw_hands
 		var ha = (now.getHours() % 12) * 30 + now.getMinutes() / 2, ma = now.getMinutes() * 6, sa = now.getSeconds() * 6;
 		// draw_hand: a line `w` wide, or a stem and ray_bar() or ray_poly(), drawn pointing up and turned
-		function hand(a, len, w, handCol) {
-			if (!settings.HANDS) {
+		function hand(style, a, len, w, handCol) {
+			if (!style) {
 				return stroke(seg([cx, cy], P(a, len)), handCol, w);
 			}
-			var e = settings.HANDS === 2 ? HAND_EDGE : 0, col = T(handCol);
+			var e = style === 2 ? HAND_EDGE : 0, col = T(handCol);
 			// ray_poly(): points as [px out, px across]
 			var s = HAND_STEM, h = HAND_W / 2, W = HAND_W;
 			function poly(pts, c) {
 				out.push('<polygon points="' + pts.map(function (p) { return f(cx + p[1]) + "," + f(cy - p[0]); }).join(" ") +
 					'" transform="rotate(' + f(a) + " " + cx + " " + cy + ')" fill="' + T(c) + '"/>');
 			}
-			if (settings.HANDS === 5) {
+			if (style === 5) {
 				var kite = [[-h, 0], [W, -h - 1], [len, 0], [W, h + 1]];
-				poly(kite, shade(handCol));
+				poly(kite, g.bw ? handCol : shade(handCol));
 				return poly(kite.slice(0, 3), handCol);
 			}
+			if (style === 7) {  // ray_bar() with an edge, from behind the pin
+				var mid = PENCIL_W - PENCIL_EDGE;
+				return out.push('<rect x="' + (cx - mid / 2) + '" y="' + f(cy - len + PENCIL_EDGE / 2) + '" width="' + mid + '" height="' + f(len + mid / 2 - PENCIL_EDGE / 2) +
+					'" rx="' + mid / 2 + '" transform="rotate(' + f(a) + " " + cx + " " + cy + ')" fill="none" stroke="' + col + '" stroke-width="' + PENCIL_EDGE + '"/>');
+			}
 			stroke(seg([cx, cy], P(a, HAND_STEM)), handCol, HAND_STEM_W);
-			var pts = settings.HANDS === 3 ? [[s, 2 - h], [s + 2, -h], [len - W, -h], [len, 0], [len - W, h], [s + 2, h], [s, h - 2]] :
-				settings.HANDS === 4 ? [[s, 0], [s + W, -h - 1], [len, -1], [len, 1], [s + W, h + 1]] : null;
+			var pts = style === 3 ? [[s, 2 - h], [s + 2, -h], [len - W, -h], [len, 0], [len - W, h], [s + 2, h], [s, h - 2]] :
+				style === 4 ? [[s, 0], [s + W, -h - 1], [len, -1], [len, 1], [s + W, h + 1]] : null;
 			if (pts) {
 				return poly(pts, handCol);
 			}
@@ -1846,19 +1993,20 @@
 				(e ? 'fill="' + T(C.black) + '" stroke="' + col + '" stroke-width="' + e + '"' : 'fill="' + col + '"') + "/>");
 		}
 		// draw_hand_rimmed: in the background 1px off each way first, a thin outline; outline hands have their own
-		function rimmed(a, len, w, handCol) {
-			(settings.HANDS === 2 ? [] : [[1, 0], [-1, 0], [0, 1], [0, -1]]).forEach(function (d) {
+		function rimmed(style, a, len, w, handCol) {
+			if (style === 6) {  // HANDS_NONE
+				return;
+			}
+			(style === 2 ? [] : [[1, 0], [-1, 0], [0, 1], [0, -1]]).forEach(function (d) {
 				out.push('<g transform="translate(' + d + ')">');
-				hand(a, len, w, C.black);
+				hand(style, a, len, w, C.black);
 				out.push("</g>");
 			});
-			hand(a, len, w, handCol);
+			hand(style, a, len, w, handCol);
 		}
-		var hands = settings.HANDS !== 6;  // HANDS_NONE
-		if (hands) {
-			rimmed(ha, reach.hour, 6, handColor("HAND_COLOR", C.white));
-			rimmed(ma, reach.minute, 3, handColor("MINUTE_COLOR", C.white));
-		}
+		var minuteStyle = settings.MINUTE_HANDS ? settings.MINUTE_HANDS - 1 : settings.HANDS, hands = settings.HANDS !== 6 || minuteStyle !== 6;
+		rimmed(settings.HANDS, ha, reach.hour, 6, handColor("HAND_COLOR", C.white));
+		rimmed(minuteStyle, ma, reach.minute, 3, handColor("MINUTE_COLOR", C.white));
 		if (settings.SECONDS) {
 			var sec = seg(P(sa + 180, g.DIAL_R * 0.25), P(sa, reach.second));
 			stroke(sec, C.black, 4);  // its outline
@@ -1932,6 +2080,7 @@
 
 	function render() {
 		preview();
+		fitTitle();
 		$("status").textContent = _(dirty ? "Unsaved changes" : "Saved to watch");
 		$("corners-sum").textContent = names(CORNERS.filter(function (c) { return owners().indexOf(c.key) >= 0; }));
 		$("center-sum").textContent = names(CENTERS);
@@ -1945,7 +2094,10 @@
 		$("ring-sum").textContent = _(RINGS[settings.RING]) + (g.lite && !g.round && settings.SQUARE ? " \u00B7 " + _("Rectangular") : "");
 		$("ring-comp-sum").textContent = compLabel(settings.SLOT_RING);
 		$("square").setAttribute("aria-checked", !!settings.SQUARE);
-		$("hands-sum").textContent = _(HANDS[settings.HANDS]);
+		var mixed = settings.MINUTE_HANDS > 0;
+		$("hands-sum").textContent = _(HANDS[settings.HANDS]) + (mixed ? " \u00B7 " + _(HANDS[settings.MINUTE_HANDS - 1]) : "");
+		$("mix").setAttribute("aria-checked", mixed);
+		$("hour-title").hidden = $("minute-row").hidden = !mixed;
 		var place = settings.WEATHER_PLACE ? settings.WEATHER_PLACE.label : _("The phone's location");
 		$("weather-sum").textContent = freqLabel(settings.WEATHER_FREQ) + " · " + place;
 		// Black and white: white on black and black on white only
@@ -1958,15 +2110,24 @@
 		$("colors").hidden = settings.SCHEME !== SCHEME_ACCENT;
 		$("bg-chip").style.background = css(chans(settings.BG_COLOR));
 		$("accent-chip").style.background = css(chans(settings.ACCENT_COLOR));
-		$("hands").innerHTML = HANDS.map(function (label, i) {
-			return '<button type="button" class="scheme" data-hands="' + i + '" aria-pressed="' + (settings.HANDS === i) +
-				'"><svg viewBox="0 0 48 12" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">' + HAND_ICONS[i] + "</svg>" + _(label) + "</button>";
+		// Pencil by Outline, None last: the values are saved, so new styles go at HANDS' end
+		function handGrid(attr, on) {
+			return [0, 1, 2, 7, 3, 4, 5, 6].map(function (i) {
+				return '<button type="button" class="scheme" ' + attr + '="' + i + '" aria-pressed="' + (on === i) +
+					'"><svg viewBox="0 0 48 12" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">' + HAND_ICONS[i] + "</svg>" + _(HANDS[i]) + "</button>";
+			}).join("");
+		}
+		$("hands").innerHTML = handGrid("data-hands", settings.HANDS);
+		$("minute-hands").innerHTML = handGrid("data-minute-hands", settings.MINUTE_HANDS - 1);
+		// Standard first; its value is the last, like Pencil's
+		$("rings").innerHTML = [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (i) {
+			return '<button type="button" class="scheme" data-ring="' + i + '" aria-pressed="' + (settings.RING === i) + '">' + _(RINGS[i]) + "</button>";
 		}).join("");
-		$("rings").innerHTML = RINGS.map(function (label, i) {
-			return '<button type="button" class="scheme" data-ring="' + i + '" aria-pressed="' + (settings.RING === i) + '">' + _(label) + "</button>";
-		}).join("");
-		$("band-row").hidden = g.bw || [2, 3, 5, 6].indexOf(settings.RING) < 0;  // sport, chronograph, tachymeter and compass
-		$("band-chip").style.background = theme(handColor("BAND_COLOR", settings.RING === 5 ? handColor("SECOND_COLOR", C.accent) : C.white), settings.SCHEME);
+		$("band-row").hidden = g.bw || [2, 3, 5, 6, 7, 9].indexOf(settings.RING) < 0;  // the rings with a band
+		$("band-chip").style.background = theme(handColor("BAND_COLOR", [5, 7, 9].indexOf(settings.RING) >= 0 ? handColor("SECOND_COLOR", C.accent) : C.white), settings.SCHEME);
+		$("band-label").textContent = _(settings.RING === 9 ? "Day" : "Band");  // 24-hour's halves
+		$("night-row").hidden = settings.RING !== 9;
+		$("night-chip").style.background = theme(handColor("NIGHT_COLOR", theme(handColor("BAND_COLOR", handColor("SECOND_COLOR", C.accent)), settings.SCHEME) === theme(C.white, settings.SCHEME) ? C.black : C.white), settings.SCHEME);
 		var handCols = [handColor("HAND_COLOR", C.white), handColor("MINUTE_COLOR", C.white), handColor("SECOND_COLOR", C.accent)].map(function (c) { return theme(c, settings.SCHEME); });
 		$("hand-chip").style.background = handCols[0];
 		$("minute-chip").style.background = handCols[1];
@@ -2504,10 +2665,12 @@
 		}
 		if (b.dataset.scheme) {
 			settings.SCHEME = +b.dataset.scheme;
-			settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = 0;  // back to the scheme's
+			settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = settings.NIGHT_COLOR = 0;  // back to the scheme's
 		}
 		else if (b.dataset.hands) {
 			settings.HANDS = +b.dataset.hands;
+		} else if (b.dataset.minuteHands) {
+			settings.MINUTE_HANDS = +b.dataset.minuteHands + 1;
 		} else if (b.dataset.ring) {
 			settings.RING = +b.dataset.ring;
 		} else if (b.dataset.argb && cardOf(b.parentNode.dataset.color)) {
@@ -2530,6 +2693,8 @@
 			settings.SHAKE_HIDE = settings.SHAKE_HIDE ? 0 : 1;
 		} else if (b.id === "saver") {
 			settings.SAVER = settings.SAVER ? 0 : 1;
+		} else if (b.id === "mix") {
+			settings.MINUTE_HANDS = settings.MINUTE_HANDS ? 0 : settings.HANDS + 1;  // from the hour hand's
 		} else if (b.id === "square") {
 			settings.SQUARE = settings.SQUARE ? 0 : 1;
 		} else if (b.dataset.place) {
@@ -2633,10 +2798,22 @@
 			title = p.hidden ? title : p.dataset.title;
 		});
 		$("home").hidden = !!title;
-		$("crumb").hidden = !title;
+		$("back").hidden = !title;
 		$("title").textContent = title || "Ultra";
 		window.scrollTo(0, title ? 0 : homeY);
+		fitTitle();
 	}
+	// The title as large as its longest word fits beside Save; at 16px the word breaks instead
+	function fitTitle() {
+		var h = $("title"), size = 24;
+		h.className = "";
+		h.style.fontSize = size + "px";
+		while (h.scrollWidth > h.clientWidth && size > 16) {
+			h.style.fontSize = --size + "px";
+		}
+		h.className = h.scrollWidth > h.clientWidth ? "tight" : "";
+	}
+	window.addEventListener("resize", fitTitle);
 
 	translate();
 	render();

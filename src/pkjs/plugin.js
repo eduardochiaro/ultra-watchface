@@ -5,7 +5,7 @@
 // (complications/api.c). No plugins (an older Pebble app): nothing is sent.
 
 var config = require('./config');
-var i18n = require('./i18n');
+var face = require('./face');
 var send = require('./send');
 var short = require('./api').short;
 // Last message per complication, for the settings preview and to skip resends.
@@ -75,7 +75,7 @@ function bound(s, props, own) {
 // null for none yet ('--' on the watch). Same message as api.js's buildMessage.
 function buildMessage(p, i, envelope, words) {
   // What it shows: config.pluginShows, as the settings page previews it.
-  words = words || i18n.FACE.en;
+  words = words || face.FACE.en;
   var instance = envelope && envelope.instances && envelope.instances[p.index];
   var props = (instance && instance.properties) || {}, r = props[p.property];
   var fixed = !/\{\{/.test(p.header);
@@ -195,7 +195,7 @@ function start(changed) {
   }
   var settings = config.savedSettings(), places = config.PLACES;
   var watch = Pebble.getActiveWatchInfo && Pebble.getActiveWatchInfo();
-  var words = i18n.FACE[i18n.langCode(settings.LANG, watch && watch.language)];
+  var words = face.FACE[face.langCode(settings.LANG, watch && watch.language)];
   settings.PLUGINS.forEach(function (p, i) {
     if (!p.category || !places.some(function (place) { return settings[place.key] === config.PLUGIN_ID + i; })) {
       return;

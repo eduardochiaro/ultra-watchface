@@ -47,6 +47,28 @@ static void zoom_path(FContext *f) {
                             INT_TO_FIXED(s_pivot.y) - zoom(INT_TO_FIXED(s_pivot.y))));
 }
 
+// Every shape's start: a path in `color` as themed, under draw_zoom(). path_end() draws it.
+static void path_begin(FContext *f, GContext *ctx, GColor color) {
+  fctx_init_context(f, ctx);
+  zoom_path(f);
+  fctx_set_fill_color(f, theme(color));
+  fctx_begin_fill(f);
+}
+
+static void path_end(FContext *f) {
+  fctx_end_fill(f);
+  fctx_deinit_context(f);
+}
+
+// A polygon's point `i`: the first starts it.
+static void path_point(FContext *f, int i, FPoint p) {
+  if (i) {
+    fctx_line_to(f, p);
+  } else {
+    fctx_move_to(f, p);
+  }
+}
+
 void draw_init(GSize screen) {
   s_screen = screen;
   s_font = ffont_create_from_resource_streamed(RESOURCE_ID_FONT);
@@ -317,8 +339,10 @@ static FPoint ring_fpoint(FPoint o, int32_t angle, fixed_t r) {
   fixed_t px = t * sx / TRIG_MAX_RATIO, py = t * sy / TRIG_MAX_RATIO;
   if (abs_i32(px) > hw - rc && abs_i32(py) > hh - rc) {
     fixed_t kx = px < 0 ? rc - hw : hw - rc, ky = py < 0 ? rc - hh : hh - rc;
-    int32_t b = (sx * kx + sy * ky) / TRIG_MAX_RATIO;
-    t = b + isqrt(b * b - kx * kx - ky * ky + rc * rc);
+    // To the corner's center: `b` along the ray, `d` off it. Not b * b less the
+    // center's distance squared: near the arc's ends that rounds off by px.
+    int32_t b = (sx * kx + sy * ky) / TRIG_MAX_RATIO, d = (sx * ky - sy * kx) / TRIG_MAX_RATIO;
+    t = b + isqrt(rc * rc > d * d ? rc * rc - d * d : 0);
   }
   return FPoint(o.x + t * sx / TRIG_MAX_RATIO, o.y + t * sy / TRIG_MAX_RATIO);
 }
@@ -336,19 +360,16 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color) {
   }
   // The outer rounded rect and the inner one, a hole in it.
   FContext f;
-  fctx_init_context(&f, ctx);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   for (int inner = 0; inner < 2; inner++) {
     fixed_t hw, hh, rc;
     ring_rect(INT_TO_FIXED(inner ? r - thickness : r), &hw, &hh, &rc);
     fctx_draw_round_rect(&f, (FRect){ FPoint(INT_TO_FIXED(c.x) - hw, INT_TO_FIXED(c.y) - hh), { 2 * hw, 2 * hh } }, rc);
   }
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
-// The outer edge in 7.5° chords, the inner one back. Round: ring_band's own
+// The outer edge in 1° chords, for the rectangular ring's 4px corners, the inner one back. Round: ring_band's own
 // radial fill, so its edges are the band's to the pixel and leave a ring
 // beside it whole (an antialiased path bled into Sport's accent ring).
 void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int32_t a1, GColor color) {
@@ -356,32 +377,24 @@ void ring_sector(GContext *ctx, GPoint c, int r, int thickness, int32_t a0, int3
     GRect box = GRect(c.x - r, c.y - r, 2 * r + 1, 2 * r + 1);
     graphics_context_set_fill_color(ctx, theme(color));
     if (a0 < 0) {
-      graphics_fill_radial(ctx, box, GOvalScaleModeFitCircle, thickness, a0 + TRIG_MAX_ANGLE, TRIG_MAX_ANGLE);
-      a0 = 0;
+      a0 += TRIG_MAX_ANGLE;
+      a1 += TRIG_MAX_ANGLE;
     }
     graphics_fill_radial(ctx, box, GOvalScaleModeFitCircle, thickness, a0, a1);
     return;
   }
   FPoint o = FPointI(c.x, c.y);
-  int n = 1 + (a1 - a0) * 48 / TRIG_MAX_ANGLE;
+  int n = 1 + (a1 - a0) * 360 / TRIG_MAX_ANGLE;
   FContext f;
-  fctx_init_context(&f, ctx);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   for (int i = 0; i <= n; i++) {
-    FPoint p = ring_fpoint(o, a0 + (a1 - a0) * i / n, INT_TO_FIXED(r));
-    if (i) {
-      fctx_line_to(&f, p);
-    } else {
-      fctx_move_to(&f, p);
-    }
+    path_point(&f, i, ring_fpoint(o, a0 + (a1 - a0) * i / n, INT_TO_FIXED(r)));
   }
   for (int i = n; i >= 0; i--) {
     fctx_line_to(&f, ring_fpoint(o, a0 + (a1 - a0) * i / n, INT_TO_FIXED(r - thickness)));
   }
   fctx_close_path(&f);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // Arc with half-circle caps. from/to in either order.
@@ -395,13 +408,9 @@ void slot_arc(GContext *ctx, const Slot *s, int from_pct, int to_pct, GColor col
     return;
   }
   FContext f;
-  fctx_init_context(&f, ctx);
-  zoom_path(&f);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   fctx_draw_arc_line(&f, FPointI(s->center.x, s->center.y), INT_TO_FIXED(s->radius), INT_TO_FIXED(s->thickness), a, b, FCapRound);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // fctx_line_to along the arc `r` px out from `from` to `to`, in ~4px chords.
@@ -427,10 +436,7 @@ void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GCo
   int32_t io = r * PX_ANGLE / outer, ii = r * PX_ANGLE / inner;
   GPoint c = s->center;
   FContext f;
-  fctx_init_context(&f, ctx);
-  zoom_path(&f);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   fctx_move_to(&f, fpolar(c, a + io, outer));
   arc_to(&f, c, a + io, b - io, outer);
   fctx_curve_to(&f, fpolar(c, b, outer), fpolar(c, b, outer), fpolar(c, b, outer - r));
@@ -441,32 +447,23 @@ void slot_box(GContext *ctx, const Slot *s, int from_pct, int to_pct, int r, GCo
   fctx_line_to(&f, fpolar(c, a, outer - r));
   fctx_curve_to(&f, fpolar(c, a, outer), fpolar(c, a, outer), fpolar(c, a + io, outer));
   fctx_close_path(&f);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // Polygon of 10° chords, the points below the cut pulled up onto it.
 void disc_fill(GContext *ctx, GPoint c, int r, int cut, GColor color) {
   fixed_t max_y = INT_TO_FIXED(c.y + cut);
   FContext f;
-  fctx_init_context(&f, ctx);
-  zoom_path(&f);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   for (int i = 0; i < 36; i++) {
     FPoint p = fpolar(c, i * TRIG_MAX_ANGLE / 36, r);
     if (p.y > max_y) {
       p.y = max_y;
     }
-    if (i) {
-      fctx_line_to(&f, p);
-    } else {
-      fctx_move_to(&f, p);
-    }
+    path_point(&f, i, p);
   }
   fctx_close_path(&f);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // The limb down the lit side in 15° chords, then back up the terminator: the
@@ -478,10 +475,7 @@ void moon_fill(GContext *ctx, GPoint c, int r, int32_t phase, GColor color) {
   FPoint o = FPointI(c.x, c.y);
   fixed_t R = INT_TO_FIXED(r);
   FContext f;
-  fctx_init_context(&f, ctx);
-  zoom_path(&f);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   for (int i = 0; i < 2 * N; i++) {
     int32_t a = (i <= N ? i : 2 * N - i) * TRIG_MAX_ANGLE / (2 * N);
     fixed_t w = R * sin_lookup(a) / TRIG_MAX_RATIO;
@@ -489,15 +483,10 @@ void moon_fill(GContext *ctx, GPoint c, int r, int32_t phase, GColor color) {
       w = w * k / TRIG_MAX_RATIO;
     }
     FPoint p = FPoint(o.x + side * w, o.y - R * cos_lookup(a) / TRIG_MAX_RATIO);
-    if (i) {
-      fctx_line_to(&f, p);
-    } else {
-      fctx_move_to(&f, p);
-    }
+    path_point(&f, i, p);
   }
   fctx_close_path(&f);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 void rect_fill(GContext *ctx, GRect rect, int r, GColor color) {
@@ -506,51 +495,41 @@ void rect_fill(GContext *ctx, GRect rect, int r, GColor color) {
                      zoom(r), r ? GCornersAll : GCornerNone);
 }
 
-void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, GColor color) {
+void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, int edge, GColor color) {
   fixed_t h = INT_TO_FIXED(w) / 2;
   FPoint o = FPointI(c.x, c.y);
   FContext f;
-  fctx_init_context(&f, ctx);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
-  fctx_draw_line(&f, fpoint_polar(o, angle, INT_TO_FIXED(r0) + h), fpoint_polar(o, angle, INT_TO_FIXED(r1) - h),
-                 INT_TO_FIXED(w), FCapRound);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_begin(&f, ctx, color);
+  FPoint p0 = fpoint_polar(o, angle, INT_TO_FIXED(r0) + h), p1 = fpoint_polar(o, angle, INT_TO_FIXED(r1) - h);
+  fctx_draw_line(&f, p0, p1, INT_TO_FIXED(w), FCapRound);
+  if (edge) {
+    fctx_draw_line(&f, p0, p1, INT_TO_FIXED(w - 2 * edge), FCapRound);  // over it in one fill: a hole
+  }
+  path_end(&f);
 }
 
 void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w, GColor color) {
   FPoint o = FPointI(c.x, c.y);
   FContext f;
-  fctx_init_context(&f, ctx);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
+  path_begin(&f, ctx, color);
   for (int i = 0; i < n; i++) {
     int32_t a = a0 + i * TRIG_MAX_ANGLE / n;
     fctx_draw_line(&f, ring_fpoint(o, a, INT_TO_FIXED(r0)), ring_fpoint(o, a, INT_TO_FIXED(r1)), INT_TO_FIXED(w), FCapButt);
   }
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, GColor color) {
   FContext f;
-  fctx_init_context(&f, ctx);
+  path_begin(&f, ctx, color);
   fctx_set_offset(&f, FPointI(c.x, c.y));
   fctx_set_rotation(&f, angle);
-  fctx_set_fill_color(&f, theme(color));
-  fctx_begin_fill(&f);
   for (int i = 0; i < n; i++) {
     FPoint p = FPointI(pts[i].y, -pts[i].x);  // as at 12 o'clock
-    if (i) {
-      fctx_line_to(&f, p);
-    } else {
-      fctx_move_to(&f, p);
-    }
+    path_point(&f, i, p);
   }
   fctx_close_path(&f);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // fctx, not graphics_fill_circle: that one snaps to a pixel, off the arc's centerline.
@@ -611,8 +590,7 @@ void text_draw(GContext *ctx, const char *txt, GPoint c, int size, GColor color)
   fctx_set_fill_color(&f, text_color(color));
   fctx_begin_fill(&f);
   fctx_draw_string(&f, txt, s_font, GTextAlignmentCenter, FTextAnchorCapMiddle);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 // Curved text centered on `c`, on the circle through it around `center`. The
@@ -643,8 +621,7 @@ void text_draw_arc(GContext *ctx, const char *txt, GPoint center, int32_t a, int
   fctx_set_rotation(&f, a);
   fctx_begin_fill(&f);
   fctx_draw_string_arc(&f, txt, s_font, INT_TO_FIXED(r), FTextFaceUp, GTextAlignmentCenter, FTextAnchorCapMiddle);
-  fctx_end_fill(&f);
-  fctx_deinit_context(&f);
+  path_end(&f);
 }
 
 int text_width(const char *txt, int size) {

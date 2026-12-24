@@ -254,18 +254,18 @@ var PLACES = CORNERS.concat(CENTERS, RING_PLACE);
 var SCHEMES = ['Black', 'White', 'White on black', 'Black on white', 'Accent'];
 var SCHEME_ACCENT = 4;
 
-// Index = HANDS value, see HandStyle in src/c/settings.h
-var HANDS = ['Line', 'Bar', 'Outline', 'Pointer', 'Sword', 'Dauphine', 'None'];
+// Index = HANDS value, see HandStyle in src/c/settings.h. MINUTE_HANDS is one more: 0 is the hour hand's
+var HANDS = ['Line', 'Bar', 'Outline', 'Pointer', 'Sword', 'Dauphine', 'None', 'Pencil'];
 
 // Index = RING value, see RingStyle in src/c/settings.h
-var RINGS = ['Default', 'Minimal', 'Sport', 'Chronograph', 'Roman', 'Tachymeter', 'Compass'];
+var RINGS = ['Classic', 'Minimal', 'Sport', 'Chronograph', 'Roman', 'Tachymeter', 'Compass', 'Dive', 'Railroad', '24-hour', 'Markers', 'Standard'];
 
 // Mirrors g_settings in C. weather.js asks Open-Meteo for the chosen
 // temperature unit; the watch converts distance and elevation. Colors are GColor8 argb (0xC0 = black,
 // 0xF8 = chrome yellow); a hand or band color of 0 follows the scheme. LANG: 0
-// follows the watch's language, else a LANG_CODES index + 1 (i18n.js).
+// follows the watch's language, else a LANG_CODES index + 1 (face.js).
 var DEFAULTS = { SLOT_TL: 1, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, CENTER_L: 10, CENTER_R: 12, CENTER_B: 6, SCHEME: 0, UNITS: 0, STEP_GOAL: 10000, SECONDS: 0, SWEEP: 0, SHAKE_HIDE: 0, SAVER: 0, SQUARE: 0, LANG: 0, WEEK_START: 0, JOIN: 0,
-  BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, RING: 0, BAND_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0, SLOT_RING: 0,
+  BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, MINUTE_HANDS: 0, RING: 11, BAND_COLOR: 0, NIGHT_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0, SLOT_RING: 0,
   // The Time zone complication's zone, per place: ZONE_ + the SLOT_/CENTER_ suffix, a ZONES value.
   ZONE_TL: 'UTC', ZONE_TR: 'UTC', ZONE_BL: 'UTC', ZONE_BR: 'UTC', ZONE_T: 'UTC', ZONE_L: 'UTC', ZONE_R: 'UTC', ZONE_B: 'UTC', ZONE_RING: 'UTC',
   // The Date complication's format, per place: DATE_ + the SLOT_/CENTER_ suffix, a DATE_FORMATS index.
@@ -322,7 +322,7 @@ function cleanCut(s, n) {
 }
 
 // A plugin reading as text, its shortest shape first. A timestamp is "9:30" today,
-// "TUE 9:30" another day; `brief` (a header): the time alone. words: i18n.FACE[lang].
+// "TUE 9:30" another day; `brief` (a header): the time alone. words: FACE[lang], face.js.
 // `part` picks from a timestamp, before any other shape: 'date' its day ("TUE 10"),
 // 'time' its time ("9:30"). A reading with no timestamp ignores it.
 // ponytail: always 24h; read preferences/units' clock if 12h matters.

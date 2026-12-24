@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.5.0
+
+- **A new Standard ring:** 12, 3, 6 and 9 with a short line at every hour, and the larger center for the subdials. New installs start with it. The old default is now called **Classic**; if you have saved your settings, your ring stays as it was.
+- **Four more new rings:**
+  - **Dive:** a diving bezel, a triangle at 12, a tick a minute up to 15, then 10 to 50, on a colored band.
+  - **Railroad:** a minute track between two lines, the hours 1 to 12 inside it, all one size. The subdials are about a quarter larger than on Classic.
+  - **24-hour:** 2 to 24 around a band, the night half on top and the day half in color below. A small triangle cut into its inner edge marks the time on that scale, moving every 10 minutes. In black and white the night half is the background.
+  - **Markers:** no numerals, just dots, bars at 3, 6 and 9 and a triangle at 12.
+
+  Dive, 24-hour and Markers leave the larger center for the subdials. Dive and 24-hour take a band color, the seconds color until then; 24-hour takes one for each half, day and night. All four work with the ring complication and with Rectangular.
+- **Pencil hands:** a new hand style, Line's shape but wider and only its border, so the dial shows through it.
+- **Mix the hands:** turn on **Different minute hand** in the Hands settings to pick one style for the hour hand and another for the minute hand. Either can be None.
+- **Dauphine hands on the Pebble 2 and 2 Duo:** now solid white. Their shaded half was drawn as dots and looked faint.
+- **Lighter:** Ultra takes about 6 KB less memory on every watch, so the Time and Time Round can keep a finished face in memory with more settings instead of drawing it again every minute, which saves battery. The download is 40% smaller, and the settings page the phone opens 20%.
+- **Settings page:** the button back to Settings stays on screen while a section scrolls, and long section titles no longer run under Save.
+- **Fixed:** on the Rectangular ring, ticks next to a corner could sit up to 3 pixels off the edge.
+
+## 3.4.0
+
+- **Menu icon:** Ultra has its own icon in the watch's menu.
+
 ## 3.3.0
 
 - **Permissions, required and optional:** installing now waits only for the weather and city search services, your location and health. The rest is optional, to allow then or when Ultra first uses it: the air quality and place-name services, and your calendar. The settings page's font is optional too, but only asked about when installing. Each one says what it is for. Needs the Pebble app 1.18.0.1 or later; older ones ask for everything at once.

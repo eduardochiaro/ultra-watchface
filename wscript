@@ -3,8 +3,19 @@
 #
 # Feel free to customize this to your needs.
 #
+from waflib.TaskGen import after_method, before_method, feature
+
 top = '.'
 out = 'build'
+
+
+# The phone code's source map stays in build/, where `pebble logs` reads it. Nothing
+# reads the one in the .pbw, a third of its size.
+@feature('js')
+@after_method('process_js')
+@before_method('make_pbl_bundle')
+def leave_out_source_map(task_gen):
+    task_gen.js = [node for node in task_gen.js if not node.name.endswith('.map')]
 
 
 def options(ctx):

@@ -25,6 +25,6 @@ void comp_sleep_draw(GContext *ctx, const Slot *s) {
 void center_sleep_draw(GContext *ctx, GPoint c) {
   char buf[12];
   sleep_text(buf, sizeof(buf));
-  center_fit_text(ctx, words()->sleep, GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL - 1, 2 * SUB_R - 4, GColorLavenderIndigo);
+  center_fit_text(ctx, word(W_SLEEP), GPoint(c.x, c.y - SUB_R + 5), SUB_SMALL - 1, 2 * SUB_R - 4, GColorLavenderIndigo);
   center_fit_text(ctx, buf, GPoint(c.x, c.y + 2), SUB_TEXT + 2, 2 * SUB_R - 4, GColorWhite);
 }

@@ -3,6 +3,7 @@
 #include "settings.h"
 #include "weather.h"
 #include "lang.h"
+#include "message.h"
 #include "complications/complications.h"
 
 // Dial geometry, tuned per screen.
@@ -57,7 +58,7 @@
 #endif
 #define PX(v)      ((v) * SCALE / 100)
 
-// Minimal, sport and chronograph rings. Their outer edge is the default's outer circle.
+// Minimal, sport and chronograph rings. Their outer edge is Classic's outer circle.
 #define RING_OUT   (DIAL_R + 4)
 #define MIN_TICK   PX(8)    // minimal's ticks
 #define CHR_BAND   PX(22)   // sport's white band
@@ -66,6 +67,7 @@
 #define CHR_NUM    (NUM_SMALL - 2)  // sport's numerals
 #define TACH_TICK  PX(7)    // tachymeter's ticks; its band fills the rest, a 2px gap between
 #define TACH_NUM_R (RING_OUT - PX(18))
+#define BAND_IN    (RING_OUT - CHR_BAND - CHR_INSET)  // the inner edge of the widest bands
 #define CMP_TICK   PX(7)    // compass's 30 degree ticks; the 5 degree ones are 3px shorter
 
 #define ACCENT     GColorChromeYellow
@@ -76,14 +78,16 @@
 #define HAND_STEM_W 2
 #define HAND_W      PX(8)
 #define HAND_EDGE   2   // outline thickness
+#define PENCIL_W    (2 * PX(6))  // pencil hands, no wider than the pin
+#define PENCIL_EDGE PX(3)
 
 #define PK_SETTINGS 10
-// Settings with every text full are 514 bytes, the ring complication's 70 more.
+// Settings with every text full are 536 bytes, the ring complication's 70 more.
 // Without it (the Time and Time Round, where every byte of heap counts) the phone leaves it out.
 #if defined(RING_COMP)
 #define INBOX 640
 #else
-#define INBOX 528
+#define INBOX 536
 #endif
 // The Time and Time Round, color on 64KB: health is read once a minute, not
 // subscribed to. Its events take 2KB of heap; fctx's antialiasing buffer took
@@ -111,6 +115,7 @@ Settings g_settings = {
   .scheme = PBL_IF_BW_ELSE(SCHEME_MONO, 0),  // black and white: white on black
   .bg = GColorBlackARGB8,
   .accent = GColorChromeYellowARGB8,
+  .ring = RING_STANDARD,
   .center = { COMP_CUSTOM, COMP_ELEVATION, COMP_WEATHER, COMP_CALENDAR },
   .center_text = { "PB" },
 };
@@ -157,10 +162,20 @@ static GColor picked(uint8_t argb, GColor own) {
   return argb ? fixed((GColor){ .argb = argb }) : own;
 }
 
-// Sport, chronograph, tachymeter and compass: a band the minute hand runs over.
+// All but classic, roman, railroad and minimal: a band, or markers as wide, the minute hand runs over.
 static bool banded(void) {
-  return g_settings.ring == RING_SPORT || g_settings.ring == RING_CHRONO || g_settings.ring == RING_TACHY ||
-         g_settings.ring == RING_COMPASS;
+  return g_settings.ring != RING_CLASSIC && g_settings.ring != RING_ROMAN && g_settings.ring != RING_RAILROAD &&
+         g_settings.ring != RING_MINIMAL;
+}
+
+// Tachymeter's, dive's and 24-hour's day band: the seconds color until it has its own.
+static GColor accent_band(void) {
+  return picked(g_settings.band_color, picked(g_settings.second_color, ACCENT));
+}
+
+// 24-hour's night half: white until it has its own, or the background where the day is white too (mono).
+static GColor night_band(void) {
+  return picked(g_settings.night_color, gcolor_equal(theme(accent_band()), theme(GColorWhite)) ? GColorBlack : GColorWhite);
 }
 
 // Per ring: the radius of the empty center the subdials fill, and how far each hand runs.
@@ -174,11 +189,11 @@ static Reach reach(void) {
   }
   if (banded()) {
     // Hour hand just short of the band or its inset ring, the minute hand over the band, seconds to its outer edge.
-    int in = RING_OUT - CHR_BAND - CHR_INSET;
-    return (Reach){ in, in - 3, RING_OUT - 4, RING_OUT };
+    return (Reach){ BAND_IN, BAND_IN - 3, RING_OUT - 4, RING_OUT };
   }
   // Hour hand just short of the inner ring, the minute hand up to the inner edge of 12/3/6/9.
-  return (Reach){ INNER_R, INNER_R - 8, NUM_R_BIG - NUM_BIG / 2, DIAL_R - 10 };
+  // Railroad has no inner ring: its subdials fill up to 2px off the numerals.
+  return (Reach){ g_settings.ring == RING_RAILROAD ? NUM_R_BIG - NUM_BIG / 2 - 2 : INNER_R, INNER_R - 8, NUM_R_BIG - NUM_BIG / 2, DIAL_R - 10 };
 }
 
 // The rectangular ring: rect lite only, the screen's edge 2px in, corners rounded this much.
@@ -199,7 +214,6 @@ typedef struct { int16_t r, in, out; int32_t step; GColor fill; bool on_band; } 
 
 #if defined(RING_COMP)
 static Track track(void) {
-  int band_in = RING_OUT - CHR_BAND - CHR_INSET;
   if (g_settings.ring == RING_MINIMAL) {
     // No band: the ticks go to the background.
     return (Track){ RING_OUT - MIN_TICK / 2, RING_OUT - MIN_TICK - 1, RING_OUT + 1, DEG(6), GColorBlack, false };
@@ -207,7 +221,18 @@ static Track track(void) {
   if (g_settings.ring == RING_TACHY) {
     // The band inside the seconds ticks; the ticks stay. draw_tachy's.
     int out = RING_OUT - TACH_TICK - 2;
-    return (Track){ (band_in + out) / 2, band_in, out, 0, picked(g_settings.band_color, picked(g_settings.second_color, ACCENT)), true };
+    return (Track){ (BAND_IN + out) / 2, BAND_IN, out, 0, accent_band(), true };
+  }
+  if (g_settings.ring == RING_MARKERS || g_settings.ring == RING_STANDARD) {
+    // No band: the markers go to the background.
+    return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT + 1, DEG(6), GColorBlack, false };
+  }
+  if (g_settings.ring == RING_DIVE) {
+    return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT, DEG(6), accent_band(), true };
+  }
+  if (g_settings.ring == RING_24H) {
+    // Its night half, all it can reach.
+    return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT, 0, night_band(), true };
   }
   GColor band = picked(g_settings.band_color, GColorWhite);  // draw_band's and draw_compass's
   if (g_settings.ring == RING_SPORT) {
@@ -215,9 +240,9 @@ static Track track(void) {
     return (Track){ RING_OUT - CHR_BAND / 2, RING_OUT - CHR_BAND, RING_OUT, DEG(3), band, true };
   }
   if (banded()) {
-    return (Track){ (band_in + RING_OUT) / 2, band_in, RING_OUT, g_settings.ring == RING_COMPASS ? DEG(5) : DEG(3), band, true };
+    return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT, g_settings.ring == RING_COMPASS ? DEG(5) : DEG(3), band, true };
   }
-  // Default and roman: on the 12's numeral, its text 2px inside the hour ticks.
+  // Classic, roman and railroad: on the 12's numeral, its text 2px inside the hour ticks.
   int r = DIAL_R - 10 - (COMP_TEXT + 2) / 2;
   return (Track){ r < NUM_R_BIG ? r : NUM_R_BIG, 0, 0, 0, GColorBlack, false };
 }
@@ -264,6 +289,32 @@ static void ring_text(GContext *ctx, const char *txt, GPoint c, int32_t a, int r
   }
 }
 
+// A numeral on the ring, along it or `upright`; nothing under the ring complication.
+static void ring_label(GContext *ctx, const char *txt, GPoint c, int32_t a, int r, int size, bool upright, GColor color) {
+  if (ring_hides_text(a, r, txt, size)) {
+    return;
+  }
+  if (upright) {
+    text_draw(ctx, txt, ring_point(c, a, r), size, color);
+  } else {
+    ring_text(ctx, txt, c, a, r, size, color);
+  }
+}
+
+// The same for a number, and for a dot `half` px either side.
+static void ring_number(GContext *ctx, int n, GPoint c, int32_t a, int r, int size, bool upright, GColor color) {
+  char buf[4];
+  snprintf(buf, sizeof(buf), "%d", n);
+  ring_label(ctx, buf, c, a, r, size, upright, color);
+}
+
+static void ring_dot(GContext *ctx, GPoint c, int32_t a, int r, int half, GColor color) {
+  if (!ring_hides(a, r, half)) {
+    graphics_context_set_fill_color(ctx, theme(color));
+    graphics_fill_circle(ctx, ring_point(c, a, r), half);
+  }
+}
+
 // Ticks only: light gray minutes, white hours.
 static void draw_minimal(GContext *ctx, GPoint c) {
   ray_ticks(ctx, c, 0, 60, RING_OUT - MIN_TICK, RING_OUT, 1, GColorLightGray);
@@ -294,18 +345,14 @@ static void draw_band(GContext *ctx, GPoint c) {
   ray_ticks(ctx, c, DEG(3), 60, RING_OUT - TICK[sport][2], RING_OUT - 1, 1, ink);
   ray_ticks(ctx, c, 0, 60, RING_OUT - TICK[sport][1], RING_OUT - 1, 1, ink);
   ray_ticks(ctx, c, 0, 12, RING_OUT - TICK[sport][0], RING_OUT - 1, 3, hours);
-  char buf[3];
   int chrono_r = RING_OUT - (TICK[0][0] + CHR_BAND + CHR_INSET) / 2;
   for (int h = 1; h <= 12; h++) {
-    snprintf(buf, sizeof(buf), sport ? "%02d" : "%d", sport ? h * 5 % 60 : h);
-    int r = sport ? CHR_NUM_R : chrono_r, size = sport ? CHR_NUM : CHRONO_NUM;
-    if (ring_hides_text(DEG(h * 30), r, buf, size)) {
-      continue;
-    }
     if (sport) {
-      ring_text(ctx, buf, c, DEG(h * 30), r, size, ink);
+      char buf[3];
+      snprintf(buf, sizeof(buf), "%02d", h * 5 % 60);
+      ring_label(ctx, buf, c, DEG(h * 30), CHR_NUM_R, CHR_NUM, false, ink);
     } else {
-      text_draw(ctx, buf, ring_point(c, DEG(h * 30), r), size, ink);
+      ring_number(ctx, h, c, DEG(h * 30), chrono_r, CHRONO_NUM, true, ink);
     }
   }
 }
@@ -315,19 +362,12 @@ static void draw_band(GContext *ctx, GPoint c) {
 static void draw_tachy(GContext *ctx, GPoint c) {
   ray_ticks(ctx, c, 0, 60, RING_OUT - TACH_TICK, RING_OUT, 1, GColorLightGray);
   ray_ticks(ctx, c, 0, 12, RING_OUT - TACH_TICK, RING_OUT, 3, GColorWhite);
-  GColor band = picked(g_settings.band_color, picked(g_settings.second_color, ACCENT)), ink = ink_on(band);
+  GColor band = accent_band(), ink = ink_on(band);
   int out = RING_OUT - TACH_TICK - 2;
-  ring_band(ctx, c, out, out - (RING_OUT - CHR_BAND - CHR_INSET), band);
-  graphics_context_set_fill_color(ctx, theme(ink));
-  char buf[3];
+  ring_band(ctx, c, out, out - BAND_IN, band);
   for (int n = 10; n <= 60; n += 10) {
-    snprintf(buf, sizeof(buf), "%d", n);
-    if (!ring_hides_text(DEG(n * 6), TACH_NUM_R, buf, CHR_NUM)) {
-      ring_text(ctx, buf, c, DEG(n * 6), TACH_NUM_R, CHR_NUM, ink);
-    }
-    if (!ring_hides(DEG(n * 6 - 30), TACH_NUM_R, 2)) {
-      graphics_fill_circle(ctx, ring_point(c, DEG(n * 6 - 30), TACH_NUM_R), 2);
-    }
+    ring_number(ctx, n, c, DEG(n * 6), TACH_NUM_R, CHR_NUM, false, ink);
+    ring_dot(ctx, c, DEG(n * 6 - 30), TACH_NUM_R, 2, ink);
   }
 }
 
@@ -340,37 +380,163 @@ static void draw_compass(GContext *ctx, GPoint c) {
   ray_ticks(ctx, c, 0, 72, RING_OUT - CMP_TICK + 3, RING_OUT - 1, 1, ink);
   ray_ticks(ctx, c, 0, 12, RING_OUT - CMP_TICK, RING_OUT - 1, 3, ink);
   int r = RING_OUT - (CMP_TICK + CHR_BAND + CHR_INSET) / 2;
-  char buf[4];
   for (int h = 0; h < 12; h++) {
-    bool point = h % 3 == 0;
-    snprintf(buf, sizeof(buf), "%s", words()->points[h / 3 * 2]);
-    if (!point) {
-      snprintf(buf, sizeof(buf), "%d", h * 30);
-    }
-    int size = point ? CHRONO_NUM + 2 : CHR_NUM;
-    if (ring_hides_text(DEG(h * 30), r, buf, size)) {
-      continue;
-    }
-    if (point) {
-      text_draw(ctx, buf, ring_point(c, DEG(h * 30), r), size, ink);
+    if (h % 3 == 0) {
+      ring_label(ctx, word(W_POINTS + h / 3 * 2), c, DEG(h * 30), r, CHRONO_NUM + 2, true, ink);
     } else {
-      ring_text(ctx, buf, c, DEG(h * 30), r, size, ink);
+      ring_number(ctx, h * 30, c, DEG(h * 30), r, CHR_NUM, false, ink);
     }
   }
 }
 
+// ray_poly() on the ring: its points `r` px out sit where the ring is that far
+// out. On the rectangular one square to the side it is on, not slanted along the
+// ray, and clear of the corners.
+static void ring_poly(GContext *ctx, GPoint c, int32_t a, int r, const GPoint *pts, int n, GColor color) {
+  if (SQUARE) {
+    GPoint on = ring_point(c, a, r);
+    int dx = on.x - c.x, dy = on.y - c.y, keep = 4 + PX(8);
+    int hw = ring_point(c, DEG(90), r).x - c.x - keep, hh = c.y - ring_point(c, 0, r).y - keep;
+    if (abs(dy) >= hh + keep - 1) {
+      a = dy < 0 ? 0 : DEG(180);
+      dx = clamp_i32(dx, -hw, hw);
+    } else {
+      a = dx > 0 ? DEG(90) : DEG(270);
+      dy = clamp_i32(dy, -hh, hh);
+    }
+    GPoint out = polar(GPointZero, a, r);
+    c = GPoint(c.x + dx - out.x, c.y + dy - out.y);
+  }
+  ray_poly(ctx, c, a, pts, n, color);
+}
+
+// The triangle at 12, pointing in; under the ring complication it goes.
+static void draw_triangle(GContext *ctx, GPoint c, int in, int out, int half, GColor color) {
+  const GPoint p[] = { { out, -half }, { out, half }, { in, 0 } };
+  if (!s_gap) {
+    ring_poly(ctx, c, 0, RING_OUT, p, 3, color);
+  }
+}
+
+// A diving bezel: a triangle at 12, a tick a minute up to 15, then 10..50 along
+// it and a bar between each.
+static void draw_dive(GContext *ctx, GPoint c) {
+  GColor band = accent_band(), ink = ink_on(band);
+  ring_band(ctx, c, RING_OUT, RING_OUT - BAND_IN, band);
+  for (int m = 1; m < 15; m++) {
+    if (m % 5) {  // a bar at 5, the numeral at 10
+      ray_ticks(ctx, c, DEG(m * 6), 1, RING_OUT - PX(7), RING_OUT - 1, 1, ink);
+    }
+  }
+  ray_ticks(ctx, c, DEG(30), 6, BAND_IN + PX(5), RING_OUT - PX(4), PX(4), ink);
+  draw_triangle(ctx, c, BAND_IN + PX(5), RING_OUT - PX(3), PX(9), ink);
+  for (int m = 10; m <= 50; m += 10) {
+    ring_number(ctx, m, c, DEG(m * 6), (BAND_IN + RING_OUT) / 2, CHRONO_NUM + 2, false, ink);
+  }
+}
+
+// A minute track, ticks between two lines, the hours heavier; 1..12 upright inside
+// it, one size.
+static void draw_railroad(GContext *ctx, GPoint c) {
+  int in = RING_OUT - MIN_TICK;
+  const GColor track = PBL_IF_BW_ELSE(GColorWhite, GColorLightGray);  // gray fills are dithered
+  ring_circle(ctx, c, RING_OUT, 1, track);
+  ring_circle(ctx, c, in, 1, track);
+  ray_ticks(ctx, c, 0, 60, in, RING_OUT, 1, GColorLightGray);
+  ray_ticks(ctx, c, 0, 12, in, RING_OUT, 3, GColorWhite);
+  for (int h = 1; h <= 12; h++) {
+    ring_number(ctx, h, c, DEG(h * 30), NUM_R_BIG, NUM_BIG, true, h % 3 == 0 || theme_light() ? GColorWhite : GColorLightGray);
+  }
+}
+
+// 2..24 along a band, a dot between each: the night, 18 to 6, on top, the day
+// below, from halfway to 7 and to 17 so 6 and 18 are all on the night's. A notch in its inner edge,
+// the background's color, is at the time, 10 minutes a step (face_stamp).
+static void draw_24h(GContext *ctx, GPoint c) {
+  GColor day = accent_band(), night = night_band();
+  // Its ends under the day's; all the way round it would fringe the day's antialiased edges.
+  ring_sector(ctx, c, RING_OUT, RING_OUT - BAND_IN, -DEG(98.5), DEG(98.5), night);
+  if (gcolor_equal(theme(night), theme(GColorBlack))) {
+    // The background's color: its edges.
+    ring_sector(ctx, c, RING_OUT, 1, -DEG(98.5), DEG(98.5), GColorWhite);
+    ring_sector(ctx, c, BAND_IN + 1, 1, -DEG(98.5), DEG(98.5), GColorWhite);
+  }
+  ring_sector(ctx, c, RING_OUT, RING_OUT - BAND_IN, DEG(97.5), DEG(262.5), day);
+  int r = (BAND_IN + RING_OUT) / 2 + PX(4);
+  for (int h = 1; h <= 24; h++) {
+    GColor ink = ink_on(h > 6 && h < 18 ? day : night);
+    if (h % 2) {
+      ring_dot(ctx, c, DEG(h * 15), r, PX(2), ink);
+    } else {
+      ring_number(ctx, h, c, DEG(h * 15), r, CHRONO_NUM, false, ink);
+    }
+  }
+  int m = s_min - s_min % 10;
+  int32_t a = m * TRIG_MAX_ANGLE / (24 * 60);
+  const GPoint notch[] = { { BAND_IN - 1, -PX(8) }, { BAND_IN - 1, PX(8) }, { BAND_IN + PX(9), 0 } };
+  const GPoint inner[] = { { BAND_IN - 3, -PX(8) }, { BAND_IN - 3, PX(8) }, { BAND_IN + PX(9) - 2, 0 } };
+  if (!ring_hides(a, BAND_IN, PX(8))) {
+    // On a half that is the background too, the band's edge goes around it.
+    bool edge = gcolor_equal(theme(m > 390 && m < 1050 ? day : night), theme(GColorBlack));
+    ring_poly(ctx, c, a, BAND_IN, notch, 3, edge ? GColorWhite : GColorBlack);
+    if (edge) {
+      ring_poly(ctx, c, a, BAND_IN, inner, 3, GColorBlack);
+    }
+  }
+}
+
+// No numerals: a dot an hour, a bar at 3, 6 and 9, a triangle at 12, ticks for the minutes.
+static void draw_markers(GContext *ctx, GPoint c) {
+  const int in = BAND_IN + PX(4), out = RING_OUT - PX(2), h = PX(3);
+  const GPoint bar[] = { { in, -h }, { out, -h }, { out, h }, { in, h } };
+  ray_ticks(ctx, c, 0, 60, RING_OUT - PX(4), RING_OUT, 1, GColorLightGray);
+  for (int i = 1; i < 12; i++) {
+    int32_t a = DEG(i * 30);
+    int r = RING_OUT - PX(11);
+    if (i % 3) {
+      ring_dot(ctx, c, a, r, PX(5), GColorWhite);
+    } else if (!ring_hides(a, r, PX(5))) {
+      ring_poly(ctx, c, a, RING_OUT, bar, 4, GColorWhite);
+    }
+  }
+  draw_triangle(ctx, c, in - PX(2), out, PX(10), GColorWhite);
+}
+
+// Markers' layout: 12, 3, 6 and 9, a shorter line outside each, and a short line
+// at the other hours, in from the edge.
+static void draw_standard(GContext *ctx, GPoint c) {
+  ray_ticks(ctx, c, 0, 60, RING_OUT - PX(4), RING_OUT, 1, GColorLightGray);
+  for (int a = 0; a <= 60; a += 30) {  // 12 3 6 9, 1 4 7 10, then 2 5 8 11
+    ray_ticks(ctx, c, DEG(a), 4, RING_OUT - (a ? PX(14) : PX(6)), RING_OUT, PX(4), GColorWhite);
+  }
+  for (int h = 3; h <= 12; h += 3) {
+    ring_number(ctx, h, c, DEG(h * 30), (BAND_IN + RING_OUT - PX(4)) / 2, NUM_BIG, true, GColorWhite);
+  }
+}
+
 static void draw_dial(GContext *ctx, GPoint c) {
-  if (g_settings.ring == RING_MINIMAL) {
-    return draw_minimal(ctx, c);
-  }
-  if (g_settings.ring == RING_COMPASS) {
-    return draw_compass(ctx, c);
-  }
-  if (g_settings.ring == RING_TACHY) {
-    return draw_tachy(ctx, c);
-  }
-  if (banded()) {
-    return draw_band(ctx, c);
+  switch (g_settings.ring) {
+    case RING_SPORT:
+    case RING_CHRONO:
+      return draw_band(ctx, c);
+    case RING_DIVE:
+      return draw_dive(ctx, c);
+    case RING_RAILROAD:
+      return draw_railroad(ctx, c);
+    case RING_24H:
+      return draw_24h(ctx, c);
+    case RING_MARKERS:
+      return draw_markers(ctx, c);
+    case RING_STANDARD:
+      return draw_standard(ctx, c);
+    case RING_MINIMAL:
+      return draw_minimal(ctx, c);
+    case RING_COMPASS:
+      return draw_compass(ctx, c);
+    case RING_TACHY:
+      return draw_tachy(ctx, c);
+    default:  // classic and roman, below
+      break;
   }
   graphics_context_set_stroke_color(ctx, theme(GColorDarkGray));
   graphics_context_set_stroke_width(ctx, 1);
@@ -384,7 +550,6 @@ static void draw_dial(GContext *ctx, GPoint c) {
   }
 
   static const char *const ROMAN[] = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII" };
-  char buf[3];
   for (int h = 1; h <= 12; h++) {
     int32_t a = DEG(h * 30);
     bool big = h % 3 == 0;
@@ -394,81 +559,98 @@ static void draw_dial(GContext *ctx, GPoint c) {
     int r = big ? NUM_R_BIG : NUM_R, size = big ? NUM_BIG : NUM_SMALL;
     // Dark gray is too faint on white; the palette has nothing between it and black.
     GColor color = big || theme_light() ? GColorWhite : GColorLightGray;
-    bool roman = g_settings.ring == RING_ROMAN;
-    snprintf(buf, sizeof(buf), "%d", h);
-    if (ring_hides_text(a, r, roman ? ROMAN[h - 1] : buf, size)) {
-      continue;
-    }
-    if (roman) {
+    if (g_settings.ring == RING_ROMAN) {
       // Along the dial, feet to the center: upright, "VIII" would run into the ticks.
-      ring_text(ctx, ROMAN[h - 1], c, a, r, size, color);
+      ring_label(ctx, ROMAN[h - 1], c, a, r, size, false, color);
     } else {
-      text_draw(ctx, buf, ring_point(c, a, r), size, color);
+      ring_number(ctx, h, c, a, r, size, true, color);
     }
   }
   ring_circle(ctx, c, DIAL_R, 2, GColorLightGray);
   ring_circle(ctx, c, DIAL_R + 4, 1, GColorDarkGray);
 }
 
+// The minute hand's style: the hour hand's until it has its own.
+static HandStyle minute_style(void) {
+  return g_settings.minute_hands ? g_settings.minute_hands - 1 : g_settings.hands;
+}
+
+// Neither an hour nor a minute hand.
+static bool no_hands(void) {
+  return g_settings.hands == HANDS_NONE && minute_style() == HANDS_NONE;
+}
+
+// Drawn without fctx.
+static bool plain(HandStyle style) {
+  return style == HANDS_LINE || style == HANDS_NONE;
+}
+
 // Hour or minute hand, `len` px long. `width` is the plain line's.
-static void draw_hand(GContext *ctx, GPoint c, int32_t angle, int len, int width, GColor color) {
-  if (g_settings.hands == HANDS_LINE) {
+static void draw_hand(GContext *ctx, GPoint c, HandStyle style, int32_t angle, int len, int width, GColor color) {
+  if (style == HANDS_LINE) {
     line(ctx, c, polar(c, angle, len), width, color);
     return;
   }
+  if (style == HANDS_PENCIL) {
+    // From behind the pin, which covers its round base.
+    ray_bar(ctx, c, angle, -PENCIL_W / 2, len, PENCIL_W, PENCIL_EDGE, color);
+    return;
+  }
   const int s = HAND_STEM, h = HAND_W / 2;
-  if (g_settings.hands == HANDS_DAUPHINE) {
+  if (style == HANDS_DAUPHINE) {
     // Widest HAND_W px out, a short tail under the pin. The whole kite shaded,
     // then one half over it: two halves side by side would leave a seam.
     const GPoint p[] = { { -h, 0 }, { HAND_W, -h - 1 }, { len, 0 }, { HAND_W, h + 1 } };
-    ray_poly(ctx, c, angle, p, 4, shade(color));
+    // Black and white has no shade, only dots: solid there.
+    ray_poly(ctx, c, angle, p, 4, PBL_IF_COLOR_ELSE(shade(color), color));
     ray_poly(ctx, c, angle, p, 3, color);
     return;
   }
   line(ctx, c, polar(c, angle, HAND_STEM), HAND_STEM_W, color);
-  if (g_settings.hands == HANDS_POINTER) {
+  if (style == HANDS_POINTER) {
     // The bar, its base corners cut, the last HAND_W px a point.
     const GPoint p[] = { { s, 2 - h }, { s + 2, -h }, { len - HAND_W, -h }, { len, 0 },
                          { len - HAND_W, h }, { s + 2, h }, { s, h - 2 } };
     ray_poly(ctx, c, angle, p, ARRAY_LENGTH(p), color);
     return;
   }
-  if (g_settings.hands == HANDS_SWORD) {
+  if (style == HANDS_SWORD) {
     // A little wider than the bar, HAND_W px out of the stem; the tip is 2px, not a point.
     const GPoint p[] = { { s, 0 }, { s + HAND_W, -h - 1 }, { len, -1 }, { len, 1 }, { s + HAND_W, h + 1 } };
     ray_poly(ctx, c, angle, p, ARRAY_LENGTH(p), color);
     return;
   }
-  ray_bar(ctx, c, angle, HAND_STEM, len, HAND_W, color);
+  ray_bar(ctx, c, angle, HAND_STEM, len, HAND_W, 0, color);
   // Outline: the background over its inside, not see-through.
-  if (g_settings.hands == HANDS_OUTLINE) {
-    ray_bar(ctx, c, angle, HAND_STEM + HAND_EDGE, len - HAND_EDGE, HAND_W - 2 * HAND_EDGE, GColorBlack);
+  if (style == HANDS_OUTLINE) {
+    ray_bar(ctx, c, angle, HAND_STEM + HAND_EDGE, len - HAND_EDGE, HAND_W - 2 * HAND_EDGE, 0, GColorBlack);
   }
 }
 
 // The hand in the background color 1px off each way first: a thin outline, so
 // it reads over the dial, the band and the other hands. Outline hands have their own.
-static void draw_hand_rimmed(GContext *ctx, GPoint c, int32_t angle, int len, int width, GColor color) {
-  static const int8_t RIM[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-  for (int i = 0; g_settings.hands != HANDS_OUTLINE && i < 4; i++) {
-    draw_hand(ctx, GPoint(c.x + RIM[i][0], c.y + RIM[i][1]), angle, len, width, GColorBlack);
+static void draw_hand_rimmed(GContext *ctx, GPoint c, HandStyle style, int32_t angle, int len, int width, GColor color) {
+  if (style == HANDS_NONE) {
+    return;
   }
-  draw_hand(ctx, c, angle, len, width, color);
+  static const int8_t RIM[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
+  for (int i = 0; style != HANDS_OUTLINE && i < 4; i++) {
+    draw_hand(ctx, GPoint(c.x + RIM[i][0], c.y + RIM[i][1]), style, angle, len, width, GColorBlack);
+  }
+  draw_hand(ctx, c, style, angle, len, width, color);
 }
 
 static void draw_hour_minute(GContext *ctx, GPoint c, const struct tm *t) {
   int32_t ha = DEG((t->tm_hour % 12) * 30 + t->tm_min / 2);
   int32_t ma = DEG(t->tm_min * 6);
   Reach r = reach();
-  if (g_settings.hands != HANDS_NONE) {
-    draw_hand_rimmed(ctx, c, ha, r.hour, 6, picked(g_settings.hand_color, GColorWhite));
-    draw_hand_rimmed(ctx, c, ma, r.minute, 3, picked(g_settings.minute_color, GColorWhite));
-  }
+  draw_hand_rimmed(ctx, c, g_settings.hands, ha, r.hour, 6, picked(g_settings.hand_color, GColorWhite));
+  draw_hand_rimmed(ctx, c, minute_style(), ma, r.minute, 3, picked(g_settings.minute_color, GColorWhite));
 }
 
 // The seconds hand at angle `sa` while it runs, and the pin, over the other two.
 static void draw_second_pin(GContext *ctx, GPoint c, int32_t sa) {
-  if (g_settings.hands == HANDS_NONE && !s_seconds) {
+  if (no_hands() && !s_seconds) {
     return;  // nothing to pin
   }
   GColor second = picked(g_settings.second_color, ACCENT);
@@ -543,7 +725,7 @@ static void save_cache(GContext *ctx) {
   GSize screen = gbitmap_get_bounds(fb).size;
   // Line hands, and hands already in it, need no fctx over the cache, its buffer
   // half a byte a pixel (a bit on black and white); seconds in a subdial do.
-  bool lines = s_baked || ((g_settings.hands == HANDS_LINE || g_settings.hands == HANDS_NONE) && !center_has_seconds());
+  bool lines = s_baked || (plain(g_settings.hands) && plain(minute_style()) && !center_has_seconds());
   int size = pack(fb, NULL);
   if ((int)heap_bytes_free() > size + CACHE_HEADROOM + (lines ? 0 : screen.w * screen.h / PBL_IF_BW_ELSE(8, 2))) {
     s_cache = malloc(size);
@@ -747,6 +929,9 @@ static void draw_face(GContext *ctx, GRect b, GPoint c) {
 // it, and a face nothing else changes is still drawn fresh 24 times a day.
 static uint32_t face_stamp(const struct tm *t) {
   uint32_t stamp = t->tm_hour + 1;
+  if (g_settings.ring == RING_24H) {
+    stamp = stamp * 31 + t->tm_min / 10;  // its notch
+  }
   for (int i = 0; i < SLOT_POS_COUNT; i++) {
     stamp = stamp * 31 + complication_stamp(g_settings.slots[i], t);
   }
@@ -772,7 +957,7 @@ static void update_proc(Layer *layer, GContext *ctx) {
   struct tm t = *localtime(&now);  // copied: complications call localtime too
   // Hidden hands leave the cache, and come back to it. Seconds in a subdial go
   // under the hands: those stay out of it.
-  bool bake = s_seconds && !s_hide && g_settings.hands != HANDS_NONE && !center_has_seconds();
+  bool bake = s_seconds && !s_hide && !no_hands() && !center_has_seconds();
   s_stale = s_stale || bake != s_baked;
   // Once a minute, in seconds mode too: health is asked no more often.
   int min = t.tm_hour * 60 + t.tm_min;
@@ -1032,96 +1217,71 @@ static void subscribe_ticks(void) {
   }
 }
 
-// Every corner, subdial and the ring: its complication, its COMP_CUSTOM text or
-// COMP_ZONE name, and its COMP_ZONE offset, COMP_CALENDAR format or COMP_COUNTDOWN day.
-#define PLACE(key, text_key, zone_key, id, text, zone) \
-  { MESSAGE_KEY_##key, MESSAGE_KEY_##text_key, MESSAGE_KEY_##zone_key, &g_settings.id, g_settings.text, sizeof(g_settings.text), &g_settings.zone }
+// The settings a byte holds: the key, the byte, the most it can be. PICKED: a
+// GColor8 argb, where 0 stays 0, the scheme's color.
+#define PICKED 0
+#define BYTE(key, field, max) { MESSAGE_KEY_##key, offsetof(Settings, field), max }
+static const struct { uint16_t key; uint8_t at, max; } BYTES[] = {
+  BYTE(SLOT_RING, ring_slot, COMP_COUNT - 1),
+  BYTE(SECONDS, seconds, 1),
+  BYTE(SWEEP, sweep, 1),
+  BYTE(SHAKE_HIDE, shake_hide, 1),
+  BYTE(SAVER, saver, 1),
+  BYTE(SQUARE, square, 1),
+  BYTE(LANG, lang, 255),
+  BYTE(WEEK_START, week_start, 6),
+  BYTE(JOIN, join, JOIN_ALL),
+  BYTE(UNITS, imperial, 1),
+  BYTE(SCHEME, scheme, SCHEME_ACCENT),
+  BYTE(BG_COLOR, bg, PICKED),
+  BYTE(ACCENT_COLOR, accent, PICKED),
+  BYTE(HANDS, hands, HANDS_COUNT - 1),
+  BYTE(MINUTE_HANDS, minute_hands, HANDS_COUNT),
+  BYTE(RING, ring, RING_COUNT - 1),
+  BYTE(HAND_COLOR, hand_color, PICKED),
+  BYTE(MINUTE_COLOR, minute_color, PICKED),
+  BYTE(SECOND_COLOR, second_color, PICKED),
+  BYTE(BAND_COLOR, band_color, PICKED),
+  BYTE(NIGHT_COLOR, night_color, PICKED),
+};
+
+// The corners' and then the subdials' keys follow each other, in SlotPos and
+// CenterPos order: SLOT_* and CENTER_*, TEXT_* and ZONE_*.
+#define PLACES (SLOT_POS_COUNT + CENTER_POS_COUNT)
+_Static_assert(MESSAGE_KEY_CENTER_B == MESSAGE_KEY_SLOT_TL + PLACES - 1 && MESSAGE_KEY_TEXT_B == MESSAGE_KEY_TEXT_TL + PLACES - 1 &&
+               MESSAGE_KEY_ZONE_B == MESSAGE_KEY_ZONE_TL + PLACES - 1, "a place's keys are not in a row");
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
   bool changed = true;  // settings: always drawn again
   if (!weather_handle_message(iter, &changed) && !api_handle_message(iter, &changed)) {
-    const struct { uint32_t key, text_key, zone_key; uint8_t *id; char *text; size_t size; int16_t *zone; } places[] = {
-      PLACE(SLOT_TL, TEXT_TL, ZONE_TL, slots[SLOT_POS_TL], slot_text[SLOT_POS_TL], zone[0]),
-      PLACE(SLOT_TR, TEXT_TR, ZONE_TR, slots[SLOT_POS_TR], slot_text[SLOT_POS_TR], zone[1]),
-      PLACE(SLOT_BR, TEXT_BR, ZONE_BR, slots[SLOT_POS_BR], slot_text[SLOT_POS_BR], zone[2]),
-      PLACE(SLOT_BL, TEXT_BL, ZONE_BL, slots[SLOT_POS_BL], slot_text[SLOT_POS_BL], zone[3]),
-      PLACE(CENTER_T, TEXT_T, ZONE_T, center[CENTER_POS_T], center_text[CENTER_POS_T], zone[4]),
-      PLACE(CENTER_L, TEXT_L, ZONE_L, center[CENTER_POS_L], center_text[CENTER_POS_L], zone[5]),
-      PLACE(CENTER_R, TEXT_R, ZONE_R, center[CENTER_POS_R], center_text[CENTER_POS_R], zone[6]),
-      PLACE(CENTER_B, TEXT_B, ZONE_B, center[CENTER_POS_B], center_text[CENTER_POS_B], zone[7]),
-      PLACE(SLOT_RING, TEXT_RING, ZONE_RING, ring_slot, ring_text, ring_zone),
-    };
-    Tuple *t;
-    for (unsigned i = 0; i < ARRAY_LENGTH(places); i++) {
-      if ((t = dict_find(iter, places[i].key))) {
-        *places[i].id = clamp_i32(t->value->int32, 0, COMP_COUNT - 1);
+    Settings *g = &g_settings;
+    int32_t v;
+    // Every place's complication, its COMP_CUSTOM text or COMP_ZONE name, and its
+    // COMP_ZONE offset, COMP_CALENDAR format or COMP_COUNTDOWN day.
+    for (int i = 0; i < PLACES; i++) {
+      int c = i - SLOT_POS_COUNT;
+      if (message_int(iter, MESSAGE_KEY_SLOT_TL + i, &v)) {
+        *(c < 0 ? &g->slots[i] : &g->center[c]) = clamp_i32(v, 0, COMP_COUNT - 1);
       }
-      if ((t = dict_find(iter, places[i].text_key)) && t->type == TUPLE_CSTRING) {
-        strncpy(places[i].text, t->value->cstring, places[i].size - 1);
+      if (message_int(iter, MESSAGE_KEY_ZONE_TL + i, &v)) {
+        g->zone[i] = v;
       }
-      if ((t = dict_find(iter, places[i].zone_key))) {
-        *places[i].zone = t->value->int32;
+      message_text(iter, MESSAGE_KEY_TEXT_TL + i, c < 0 ? g->slot_text[i] : g->center_text[c], c < 0 ? sizeof(g->slot_text[0]) : sizeof(g->center_text[0]));
+    }
+    message_text(iter, MESSAGE_KEY_TEXT_RING, g->ring_text, sizeof(g->ring_text));
+    if (message_int(iter, MESSAGE_KEY_ZONE_RING, &v)) {
+      g->ring_zone = v;
+    }
+    message_int(iter, MESSAGE_KEY_STEP_GOAL, &g->step_goal);
+    for (unsigned i = 0; i < ARRAY_LENGTH(BYTES); i++) {
+      if (message_int(iter, BYTES[i].key, &v)) {
+        ((uint8_t *)g)[BYTES[i].at] = BYTES[i].max != PICKED ? clamp_i32(v, 0, BYTES[i].max) : v ? v | 0xC0 : 0;
       }
     }
-    if ((t = dict_find(iter, MESSAGE_KEY_SECONDS))) {
-      g_settings.seconds = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SWEEP))) {
-      g_settings.sweep = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SHAKE_HIDE))) {
-      g_settings.shake_hide = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SAVER))) {
-      g_settings.saver = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SQUARE))) {
-      g_settings.square = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_LANG))) {
-      g_settings.lang = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_WEEK_START))) {
-      g_settings.week_start = clamp_i32(t->value->int32, 0, 6);
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_JOIN))) {
-      g_settings.join = t->value->int32 & JOIN_ALL;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_UNITS))) {
-      g_settings.imperial = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_STEP_GOAL))) {
-      g_settings.step_goal = t->value->int32;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SCHEME))) {
-      g_settings.scheme = clamp_i32(t->value->int32, 0, 4);
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_BG_COLOR))) {
-      g_settings.bg = t->value->int32 | 0xC0;  // opaque
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_ACCENT_COLOR))) {
-      g_settings.accent = t->value->int32 | 0xC0;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_HANDS))) {
-      g_settings.hands = clamp_i32(t->value->int32, 0, HANDS_COUNT - 1);
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_RING))) {
-      g_settings.ring = clamp_i32(t->value->int32, 0, RING_COUNT - 1);
-    }
-    // 0 stays 0: the scheme's color.
-    if ((t = dict_find(iter, MESSAGE_KEY_HAND_COLOR))) {
-      g_settings.hand_color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_MINUTE_COLOR))) {
-      g_settings.minute_color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_SECOND_COLOR))) {
-      g_settings.second_color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
-    }
-    if ((t = dict_find(iter, MESSAGE_KEY_BAND_COLOR))) {
-      g_settings.band_color = t->value->int32 ? t->value->int32 | 0xC0 : 0;
-    }
+    g->bg |= 0xC0;  // these two are always a color
+    g->accent |= 0xC0;
     persist_write_data(PK_SETTINGS, &g_settings, sizeof(g_settings));
+    s_min = -1;  // stamped again: that loads a custom complication just picked
     subscribe_ticks();
     subscribe_shake();
     subscribe_health(g_settings.saver);

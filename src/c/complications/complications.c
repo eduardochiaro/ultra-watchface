@@ -147,6 +147,7 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t) {
       return health(HealthMetricSleepSeconds) / 60;
     }
     default: {
+      api_ready(id);
       return 0;
     }
   }

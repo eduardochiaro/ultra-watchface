@@ -19,7 +19,7 @@ static const char *count(int day, char value[12]) {
   time_t now = time(NULL);
   int n = day - epoch_day(localtime(&now));
   snprintf(value, 12, "%d", abs(n));
-  return n >= 0 ? words()->left : words()->ago;
+  return word(n >= 0 ? W_LEFT : W_AGO);
 }
 
 // Like the full date: "64 DAYS LEFT" on the arc, the name beside it. Along a

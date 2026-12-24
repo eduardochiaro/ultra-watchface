@@ -64,7 +64,7 @@ static void ring_calendar(GContext *ctx, const Slot *slot, const char *wday, tim
 
 static void corner_calendar(GContext *ctx, const Slot *slot) {
   time_t now = time(NULL);
-  const char *wday = words()->days[localtime(&now)->tm_wday];
+  const char *wday = word(W_DAYS + localtime(&now)->tm_wday);
   if (slot->ring) {
     ring_calendar(ctx, slot, wday, now);
     return;
@@ -100,7 +100,7 @@ static void center_calendar(GContext *ctx, GPoint c) {
   }
   disc_fill(ctx, c, r, r, fixed(GColorWhite));
   disc_fill(ctx, c, r, cut, GColorRed);
-  text_draw(ctx, words()->days[t->tm_wday], GPoint(c.x, c.y + (cut - r) / 2), SUB_SMALL - 1, ink_on(GColorRed));
+  text_draw(ctx, word(W_DAYS + t->tm_wday), GPoint(c.x, c.y + (cut - r) / 2), SUB_SMALL - 1, ink_on(GColorRed));
   char buf[3];
   snprintf(buf, sizeof(buf), "%d", t->tm_mday);
   text_draw(ctx, buf, GPoint(c.x, c.y + (cut + r) / 2), SUB_TEXT + 2, fixed(GColorBlack));
@@ -141,17 +141,16 @@ static int week_number(const struct tm *t) {
 // A format as up to three parts, "" for none: a subdial stacks them, a corner
 // joins them. Numeric is day/month, month/day with imperial units.
 static void date_parts(DateFormat format, const struct tm *t, char *head, char *value, char *low) {
-  const Words *w = words();
   head[0] = low[0] = 0;
   snprintf(value, DATE_PART, "%d", t->tm_mday);
   switch (format) {
     case DATE_MONTH: {
-      strcpy(head, w->mons[t->tm_mon]);
+      strcpy(head, word(W_MONS + t->tm_mon));
       break;
     }
     case DATE_FULL: {
-      strcpy(head, w->days[t->tm_wday]);
-      strcpy(low, w->mons[t->tm_mon]);
+      strcpy(head, word(W_DAYS + t->tm_wday));
+      strcpy(low, word(W_MONS + t->tm_mon));
       break;
     }
     case DATE_NUMERIC: {
@@ -161,12 +160,12 @@ static void date_parts(DateFormat format, const struct tm *t, char *head, char *
       break;
     }
     case DATE_WEEK: {
-      strcpy(head, w->week);
+      strcpy(head, word(W_WEEK));
       snprintf(value, DATE_PART, "%d", week_number(t));
       break;
     }
     case DATE_YEARDAY: {
-      strcpy(head, w->day);
+      strcpy(head, word(W_DAY));
       snprintf(value, DATE_PART, "%d", t->tm_yday + 1);
       break;
     }
@@ -175,7 +174,7 @@ static void date_parts(DateFormat format, const struct tm *t, char *head, char *
       break;
     }
     default: {  // DATE_WEEKDAY
-      strcpy(head, w->days[t->tm_wday]);
+      strcpy(head, word(W_DAYS + t->tm_wday));
       break;
     }
   }
@@ -200,9 +199,9 @@ void comp_date_draw(GContext *ctx, const Slot *s, int format) {
   const char *sep = format == DATE_NUMERIC ? "/" : " ";
   snprintf(buf, sizeof(buf), "%s%s%s%s%s", head, head[0] ? sep : "", value, low[0] ? sep : "", low);
   if (format == DATE_FULL && SLOT_ALONG(s)) {
-    snprintf(buf, sizeof(buf), "%s %s %s", head, value, words()->months[today()->tm_mon]);
+    snprintf(buf, sizeof(buf), "%s %s %s", head, value, word(W_MONTHS + today()->tm_mon));
   } else if (format == DATE_FULL) {
-    snprintf(buf, sizeof(buf), "%s %s", value, words()->months[today()->tm_mon]);
+    snprintf(buf, sizeof(buf), "%s %s", value, word(W_MONTHS + today()->tm_mon));
     text_draw_along(ctx, head, slot_mid(s, COMP_THUMB + 2), s->center, COMP_TEXT + 2, GColorWhite);
   }
   char fit[sizeof(buf)];
@@ -238,14 +237,14 @@ void comp_week_draw(GContext *ctx, const Slot *s) {
   struct tm *t = today();
   Band bands[7];
   week_bands(t, bands);
-  comp_band_draw(ctx, s, t->tm_mday, bands, words()->days[t->tm_wday], NULL);
+  comp_band_draw(ctx, s, t->tm_mday, bands, word(W_DAYS + t->tm_wday), NULL);
 }
 
 void center_week_draw(GContext *ctx, GPoint c) {
   struct tm *t = today();
   Band bands[7];
   week_bands(t, bands);
-  center_band_draw(ctx, c, t->tm_mday, bands, words()->days[t->tm_wday], NULL);
+  center_band_draw(ctx, c, t->tm_mday, bands, word(W_DAYS + t->tm_wday), NULL);
 }
 
 static int month_days(const struct tm *t) {
@@ -259,15 +258,15 @@ static int month_days(const struct tm *t) {
 static int progress(ComplicationId id, char name[DATE_PART]) {
   struct tm *t = today();
   if (id == COMP_DAY) {
-    strcpy(name, words()->days[t->tm_wday]);
+    strcpy(name, word(W_DAYS + t->tm_wday));
     return (t->tm_hour * 60 + t->tm_min) * 100 / (24 * 60);
   }
   if (id == COMP_WEEK_PROGRESS) {
-    strcpy(name, words()->week);
+    strcpy(name, word(W_WEEK));
     return (week_day(t) * 24 * 60 + t->tm_hour * 60 + t->tm_min) * 100 / (7 * 24 * 60);
   }
   if (id == COMP_MONTH) {
-    strcpy(name, words()->mons[t->tm_mon]);
+    strcpy(name, word(W_MONS + t->tm_mon));
     return (t->tm_mday - 1) * 100 / month_days(t);
   }
   snprintf(name, DATE_PART, "%d", t->tm_year + 1900);

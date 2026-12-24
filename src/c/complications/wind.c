@@ -13,7 +13,7 @@ static int wind_speed(void) {
 
 // Where it blows from, to the nearest of 8 points.
 static const char *wind_from(void) {
-  return words()->points[(g_weather.wind_dir * 2 + 45) / 90 % 8];
+  return word(W_POINTS + (g_weather.wind_dir * 2 + 45) / 90 % 8);
 }
 
 // No bar: "14km/h NW" curved along the arc's middle, the icon toward the corner

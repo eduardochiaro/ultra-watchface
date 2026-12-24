@@ -80,7 +80,7 @@ void comp_alarm_draw(GContext *ctx, const Slot *s) {
 }
 
 void center_alarm_draw(GContext *ctx, GPoint c) {
-  subdial(ctx, c, alarm_next(), words()->alarm);
+  subdial(ctx, c, alarm_next(), word(W_ALARM));
 }
 
 void comp_zone_draw(GContext *ctx, const Slot *s, int offset, const char *name) {

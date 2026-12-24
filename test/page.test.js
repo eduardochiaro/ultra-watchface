@@ -8,7 +8,7 @@ var config = require('../src/pkjs/config');
 // Message: ints, defaults filled in
 var msg = config.toMessage(config.withDefaults({ SLOT_TL: '4', SCHEME: 3, UNITS: 1 }));
 assert.deepStrictEqual(msg, { SLOT_TL: 4, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, CENTER_L: 10, CENTER_R: 12, CENTER_B: 6,
-  SCHEME: 3, UNITS: 1, STEP_GOAL: 10000, SECONDS: 0, SWEEP: 0, SHAKE_HIDE: 0, SAVER: 0, SQUARE: 0, LANG: 0, WEEK_START: 0, JOIN: 0, BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, RING: 0, BAND_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0,
+  SCHEME: 3, UNITS: 1, STEP_GOAL: 10000, SECONDS: 0, SWEEP: 0, SHAKE_HIDE: 0, SAVER: 0, SQUARE: 0, LANG: 0, WEEK_START: 0, JOIN: 0, BG_COLOR: 0xC0, ACCENT_COLOR: 0xF8, HANDS: 0, MINUTE_HANDS: 0, RING: 11, BAND_COLOR: 0, NIGHT_COLOR: 0, HAND_COLOR: 0, MINUTE_COLOR: 0, SECOND_COLOR: 0,
   SLOT_RING: 0, ZONE_TL: 0, ZONE_TR: 0, ZONE_BL: 0, ZONE_BR: 0, ZONE_T: 0, ZONE_L: 0, ZONE_R: 0, ZONE_B: 0, ZONE_RING: 0,
   TEXT_TL: '', TEXT_TR: '', TEXT_BL: '', TEXT_BR: '', TEXT_T: 'PB', TEXT_L: '', TEXT_R: '', TEXT_B: '', TEXT_RING: '' });
 // The ring complication: its text up to 24, its zone, date and countdown like a corner's; not sent to the Time and Time Round
@@ -77,7 +77,7 @@ assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header:
 assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 0, reading({ boolean: { value: false } }), i18n_FACE().de).API_TEXT, 'AUS', 'boolean, in the face\'s words');
 assert.strictEqual(pluginMessage({ property: 'level', index: 0, type: 0, header: '', text: '{{level}}', min: '', max: '' }, 0, reading({ boolean: { value: true } })).API_TEXT, '--', 'another instance: not there');
 assert.strictEqual(pluginMessage({ property: 'level', index: 1, type: 0, header: '', text: '', min: '', max: '' }, 0, reading({ boolean: { value: true } })).API_TEXT, '--', 'Text type, Text empty: nothing, not the reading');
-function i18n_FACE() { return require('../src/pkjs/i18n').FACE; }
+function i18n_FACE() { return require('../src/pkjs/face').FACE; }
 // Patterns: the event's time over its name, from one instance's readings
 var at = new Date(); at.setHours(9, 5, 0, 0);
 var later = new Date(at.getTime() + 2 * 86400000);
@@ -155,7 +155,11 @@ var document = {
   querySelectorAll: function () { return []; }
 };
 // Runs the page with `state` written in, on a fresh stub DOM; returns its globals.
+// The ring is Classic unless it says: most of what follows was written on that dial.
 function load(state) {
+  if (state.settings && state.settings.RING === undefined) {
+    state.settings.RING = 0;
+  }
   els = {};
   clicks = [];
   document.documentElement = {};
@@ -250,7 +254,44 @@ assert.deepStrictEqual([sent.ACCENT_COLOR, sent.SECOND_COLOR, sent.HAND_COLOR], 
   ctx = load({ settings: { HANDS: style, HAND_COLOR: 0xF0 }, platform: 'emery' });
   svg = screen();
   assert.ok(svg.split('<polygon').length - 1 === (style === 5 ? 20 : 10) && (style !== 5 || /<polygon[^>]*fill="#aa0000"/.test(svg)) && /<polygon[^>]*fill="#ff0000"/.test(svg), 'polygon hands, style ' + style);
-  assert.ok(els.hands.innerHTML.split('data-hands=').length - 1 === 7, 'seven hand styles');
+  assert.strictEqual(els.hands.innerHTML.match(/data-hands="\d+"/g).join('').replace(/\D/g, ''), '01273456', 'every hand style, Pencil after Outline, None last');
+});
+// Pencil: a border only, the dial through it; hour and minute, 4 more of each for the outline
+load({ settings: { HANDS: 7, HAND_COLOR: 0xF0 }, platform: 'emery' });
+assert.deepStrictEqual([/ fill="none" stroke="#ff0000" stroke-width="3"/g, /rx="4.5" transform="[^"]*" fill="none"/g].map(function (re) { return screen().match(re).length; }), [1, 10], 'pencil hands');
+// Dauphine on black and white: both halves the same white, no shade to dither
+load({ settings: { HANDS: 5 }, platform: 'diorite' });
+svg = screen();
+assert.ok(svg.split('<polygon').length === 21 && !/<polygon[^>]*fill="#aaaaaa"/.test(svg), 'dauphine solid on black and white');
+load({ settings: { HANDS: 5 }, platform: 'basalt' });
+assert.ok(/<polygon[^>]*fill="#aaaaaa"/.test(screen()), 'dauphine shaded in color');
+// Mixed: a style each; the minute's is the hour's until the switch, which starts from it
+ctx = load({ settings: { HANDS: 5, MINUTE_HANDS: 1, HAND_COLOR: 0xF0, MINUTE_COLOR: 0xC3 }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.split('<polygon').length === 11 && svg.indexOf('stroke="#0000ff" stroke-width="3"') > 0 && !/<polygon[^>]*fill="#0000ff"/.test(svg), 'dauphine hour, line minute');
+assert.deepStrictEqual([els['minute-row'].hidden, els['hands-sum'].textContent], [false, 'Dauphine \u00B7 Line'], 'both grids, both named');
+load({ settings: { HANDS: 6, MINUTE_HANDS: 1, MINUTE_COLOR: 0xC3 }, platform: 'emery' });
+assert.ok(screen().indexOf('stroke="#0000ff" stroke-width="3"') > 0 && screen().indexOf('r="5"') > 0, 'no hour hand: the minute hand and the pin stay');
+ctx = load({ settings: { HANDS: 4 }, platform: 'emery' });
+assert.strictEqual(els['minute-row'].hidden, true);
+var mix = el(), line = el(), press = function (b) { clicks[0]({ target: { closest: function () { return b; } } }); };
+mix.id = 'mix';
+press(mix);
+assert.ok(/data-minute-hands="4" aria-pressed="true"/.test(els['minute-hands'].innerHTML), 'the switch starts from the hour hand');
+line.dataset.minuteHands = '0';
+press(line);
+press(save);
+sent = JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1]));
+assert.deepStrictEqual([sent.HANDS, sent.MINUTE_HANDS], [4, 1], 'Line is 1, not 0');
+press(mix);
+press(save);
+assert.strictEqual(JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1])).MINUTE_HANDS, 0, 'off: the hour hand\'s again');
+// The Time and Time Round's inbox (INBOX in ultra-watchface.c) holds every setting with every text full
+var full = {};
+Object.keys(config.DEFAULTS).forEach(function (k) { if (k.indexOf('TEXT_') === 0) { full[k] = new Array(41).join('x'); } });
+[['basalt', 536], ['emery', 640]].forEach(function (p) {
+  var m = config.toMessage(config.withDefaults(full), p[0]);
+  assert.ok(Object.keys(m).reduce(function (n, k) { return n + 7 + (typeof m[k] === 'string' ? m[k].length + 1 : 4); }, 1) <= p[1], p[0] + ': settings fit the inbox');
 });
 // None: no hour or minute hand, and no pin; the seconds hand stays if it's on, with its pin
 load({ settings: { HANDS: 6, HAND_COLOR: 0xF3, MINUTE_COLOR: 0xC3 }, platform: 'emery' });
@@ -280,12 +321,12 @@ svg = screen();
 assert.ok(svg.indexOf('r="85" fill="none" stroke="#ffffff" stroke-width="26"') > 0 && svg.indexOf('stroke-width="4"') < 0 && svg.indexOf('scale(1.33)') > 0, 'chronograph: wider band, no inset ring, subdials 72/54 the size');
 assert.ok(/y="32" font-size="11.43" fill="#000000" transform="rotate\(0 [^>]*>12<\/text>/.test(svg) && svg.indexOf('>00</text>') < 0, 'chronograph: hours, upright, midway between the ticks and the inner edge');
 assert.strictEqual(svg.split('stroke="#000000" stroke-width="3"').length - 1, 12, 'chronograph: hour ticks black');
-assert.ok(els.rings.innerHTML.split('data-ring=').length - 1 === 7 && els.rings.innerHTML.indexOf('data-ring="3" aria-pressed="true">Chronograph') > 0, 'seven rings');
-// Roman: the default dial, I..XII turned along it, the bottom half the other way; no band color
+assert.ok(els.rings.innerHTML.split('data-ring=').length - 1 === 12 && els.rings.innerHTML.indexOf('data-ring="3" aria-pressed="true">Chronograph') > 0, 'twelve rings');
+// Roman: the classic dial, I..XII turned along it, the bottom half the other way; no band color
 ctx = load({ settings: { RING: 4 }, platform: 'emery' });
 svg = screen();
 assert.ok(/rotate\(360 [^>]*>XII<\/text>/.test(svg) && /rotate\(60 [^>]*>II<\/text>/.test(svg) && /rotate\(360 [^>]*>VI<\/text>/.test(svg) && svg.indexOf('>12</text>') < 0, 'roman numerals');
-assert.ok(svg.indexOf('r="94"') > 0 && svg.indexOf('r="54"') > 0 && els['band-row'].hidden, 'roman: the default dial and inner circle, no band color');
+assert.ok(svg.indexOf('r="94"') > 0 && svg.indexOf('r="54"') > 0 && els['band-row'].hidden, 'roman: the classic dial and inner circle, no band color');
 
 // Tachymeter: 72 seconds and hour ticks, the accent band inside them, 10..60 and six dots on it; the band takes a color
 ctx = load({ settings: { RING: 5, HANDS: 6 }, platform: 'emery' });
@@ -304,6 +345,48 @@ assert.ok(svg.indexOf('r="85" fill="none" stroke="#ffffff" stroke-width="26"') >
 assert.ok(/rotate\(0 [^>]*>N<\/text>/.test(svg) && /rotate\(0 [^>]*>W<\/text>/.test(svg) && /rotate\(330 [^>]*>330<\/text>/.test(svg) && /rotate\(300 [^>]*>120<\/text>/.test(svg) && svg.indexOf('>360</text>') < 0, 'compass: cardinals upright, degrees turned');
 assert.strictEqual(svg.split('stroke="#000000" stroke-width="3"').length - 1, 12, 'compass: 30 degree ticks');
 assert.strictEqual(svg.split('stroke="#000000" stroke-width="1"').length - 1, 60, 'compass: 5 degree ticks');
+
+// Dive: tachymeter's accent on the wide band, 14 ticks, 6 bars, 10..50, a triangle; the ring complication takes its place
+ctx = load({ settings: { RING: 7, HANDS: 6 }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('r="85" fill="none" stroke="#ffaa00" stroke-width="26"') > 0 && svg.indexOf('scale(1.33)') > 0 && els['band-row'].hidden === false, 'dive: accent band, the larger center');
+assert.deepStrictEqual([svg.split('stroke="#000000" stroke-width="1"').length, svg.split('stroke="#000000" stroke-width="4"').length, svg.split('<polygon').length], [13, 7, 2], 'dive: ticks, bars, triangle');
+assert.ok(/rotate\(60 [^>]*>10<\/text>/.test(svg) && /rotate\(360 [^>]*>30<\/text>/.test(svg) && svg.indexOf('>60</text>') < 0, 'dive numerals');
+load({ settings: { RING: 7, HANDS: 6, SLOT_RING: 14, TEXT_RING: 'Hello' }, platform: 'emery' });
+assert.ok(screen().indexOf('<polygon') < 0 && screen().indexOf('>Hello<') > 0, 'dive: no triangle under the ring complication');
+// Railroad: two lines, 60 ticks, 1..12 one size, the subdials up to 2px off them; no band color
+ctx = load({ settings: { RING: 8, HANDS: 6 }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('r="98"') > 0 && svg.indexOf('r="90"') > 0 && svg.indexOf('scale(1.26)') > 0 && els['band-row'].hidden, 'railroad: its lines, subdials 68/54 the size');
+assert.strictEqual(svg.match(/font-size="20"[^>]*>\d+<\/text>/g).length, 12, 'railroad: twelve numerals, one size');
+// 24-hour: white night over the accent day, 12 numerals and dots, a notch; in mono the night is the background
+ctx = load({ settings: { RING: 9, HANDS: 6 }, platform: 'emery' });
+svg = screen();
+assert.ok(/A85 85 0 1 1 [^>]* stroke="#ffffff" stroke-width="26"/.test(svg) && /<path d="M184.27 125.09A85 85[^>]* stroke="#ffaa00" stroke-width="26"/.test(svg) && els['band-row'].hidden === false, '24-hour: night and day');
+assert.ok(svg.indexOf('>24</text>') > 0 && /rotate\(360 [^>]*>12<\/text>/.test(svg) && svg.split('r="2" fill="#000000"').length === 13 && svg.split('<polygon').length === 2, '24-hour: numerals, dots, notch');
+// Its halves take a color each; the night the background's color has edges, only its own
+assert.ok(els['band-label'].textContent === 'Day' && els['night-row'].hidden === false && svg.split('stroke-width="26"').length === 3, '24-hour: a color for each half');
+load({ settings: { RING: 9, HANDS: 6, BAND_COLOR: 0xF0, NIGHT_COLOR: 0xC3 }, platform: 'emery' });
+assert.ok(/A85 85 0 1 1 [^>]* stroke="#0000ff" stroke-width="26"/.test(screen()) && /fill="#ffffff"[^>]*>24<\/text>/.test(screen()), '24-hour: blue night, white numerals');
+load({ settings: { RING: 9, HANDS: 6, NIGHT_COLOR: 0xC0 }, platform: 'emery' });
+assert.strictEqual(screen().split(/A(?:97\.5 97\.5|72\.5 72\.5) 0 1 1 [^>]* stroke="#ffffff" stroke-width="1"/).length, 3, '24-hour: black night, its two edges');
+load({ settings: { RING: 9, HANDS: 6, SCHEME: 2 }, platform: 'diorite' });
+assert.ok(/fill="#ffffff"[^>]*>24<\/text>/.test(screen()) && /fill="#000000"[^>]*>12<\/text>/.test(screen()), '24-hour, mono: white on black at night, black on white by day');
+// Markers: 8 dots, 3 bars and a triangle, no numerals, no band color; on the rectangular ring too
+[{ RING: 10, HANDS: 6 }, { RING: 10, HANDS: 6, SQUARE: 1 }].forEach(function (s) {
+  load({ settings: s, platform: s.SQUARE ? 'basalt' : 'emery' });
+  assert.ok(screen().split(s.SQUARE ? 'r="3" fill="#ffffff"' : 'r="5" fill="#ffffff"').length === 9 && screen().split('<polygon').length === 5 && screen().indexOf('>12</text>') < 0 && els['band-row'].hidden, 'markers');
+});
+// Standard, a new install's: 12, 3, 6 and 9, 12 lines, those four's shorter, the larger center, no band color; first in the list; on the rectangular ring too
+[{ RING: 11, HANDS: 6 }, { RING: 11, HANDS: 6, SQUARE: 1 }].forEach(function (s) {
+  load({ settings: s, platform: s.SQUARE ? 'basalt' : 'emery' });
+  svg = screen();
+  assert.ok(['12', '3', '6', '9'].every(function (n) { return svg.indexOf('fill="#ffffff" transform="rotate(0 ') > 0 && svg.indexOf('>' + n + '</text>') > 0; }) && svg.indexOf('>1</text>') < 0 && svg.indexOf('<polygon') < 0, 'standard: numerals');
+  assert.ok(svg.split('stroke="#ffffff" stroke-width="' + (s.SQUARE ? 2 : 4) + '"').length === 13 && els['band-row'].hidden && els['night-row'].hidden, 'standard: a line at every hour');
+});
+assert.ok(els.rings.innerHTML.indexOf('data-ring="11" aria-pressed="true">Standard') < els.rings.innerHTML.indexOf('>Classic<') && config.withDefaults({}).RING === 11 && config.withDefaults({ RING: 0 }).RING === 0, 'standard: first, and the default; a saved classic stays');
+load({ settings: { RING: 11, HANDS: 6, SLOT_RING: 14, TEXT_RING: 'Hello' }, platform: 'emery' });
+assert.ok(screen().indexOf('>12</text>') < 0 && screen().indexOf('>Hello<') > 0, 'standard: no 12 under the ring complication');
 
 // Band color: fixed in any scheme, its ticks and numerals white on a dark one; the picker shows for banded rings only
 ctx = load({ settings: { RING: 2, BAND_COLOR: 0xF0, HANDS: 3 }, platform: 'emery' });
@@ -651,7 +734,7 @@ assert.ok(svg.indexOf('stroke="#aa0000"') > 0 && svg.indexOf('>AQI</text>') > 0,
 load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there' }, platform: 'emery' });
 svg = screen();
 assert.ok(svg.indexOf('>Hello there</text>') > 0 && svg.indexOf('>12</text>') < 0 && svg.indexOf('>3</text>') > 0, 'ring text, the 12 under it gone');
-assert.ok(els['ring-sum'].textContent === 'Default' && els['ring-comp-sum'].textContent === 'Text' && !els['ring-comp-row'].hidden, 'ring complication row in Face');
+assert.ok(els['ring-sum'].textContent === 'Classic' && els['ring-comp-sum'].textContent === 'Text' && !els['ring-comp-row'].hidden, 'ring complication row in Face');
 load({ settings: { SLOT_RING: 1, RING: 2 }, platform: 'diorite' });
 svg = screen();
 assert.ok(svg.indexOf(ctx.ICONS.runner) > 0 && svg.indexOf('>00</text>') < 0 && svg.indexOf('>15</text>') > 0, 'ring bar on the sport band, lite');
@@ -693,14 +776,26 @@ load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there' }, platform: 'basalt'
 assert.ok(screen().indexOf('>Hello there</text>') < 0 && screen().indexOf('>12</text>') > 0 && els['ring-comp-row'].hidden, 'no ring on the Time');
 console.log('ok ring');
 
-// Languages. The face's words: lang.c's WORDS is FACE, language by language, field by field, in font glyphs only
-var i18n = require('../src/pkjs/i18n'), fs = require('fs');
-var cWords = fs.readFileSync('src/c/lang.c', 'utf8').split('WORDS[] = {')[1].split('\n};')[0].match(/"[^"]*"/g).map(JSON.parse);
-var jsWords = [].concat.apply([], i18n.LANG_CODES.map(function (c) {
-  var w = i18n.FACE[c];
-  return [].concat(w.days, w.months, w.mons, w.week, w.day, w.weather, w.active, w.sleep, w.points, w.left, w.ago, w.alarm, w.on, w.off);
-}));
-assert.deepStrictEqual(cWords, jsWords, 'lang.c matches FACE');
+// Languages. The face's words, in font glyphs only; words.bin has them language by language, as long a block each, in lang.h's order
+var i18n = Object.assign({}, require('../src/pkjs/face'), require('../src/pkjs/i18n')), fs = require('fs');
+var jsWords = [], wordsBin = fs.readFileSync('resources/words.bin'), langH = fs.readFileSync('src/c/lang.h', 'utf8');
+i18n.LANG_CODES.forEach(function (c, i) {
+  var w = i18n.FACE[c], size = wordsBin.length / i18n.LANG_CODES.length;
+  var own = [].concat(w.days, w.months, w.mons, w.week, w.day, w.weather, w.active, w.sleep, w.points, w.left, w.ago, w.alarm, w.on, w.off);
+  assert.deepStrictEqual(wordsBin.toString('utf8', i * size, (i + 1) * size).replace(/\0+$/, '').split('\0'), own, c + ': words.bin matches FACE');
+  assert.deepStrictEqual([w.days.length, w.months.length, w.mons.length, w.weather.length, w.points.length, own.length], [7, 12, 12, 9, 8, 57], c + ': as many as lang.h counts');
+  jsWords = jsWords.concat(own);
+});
+assert.ok(/CODES\[\] = "(\w+)"/.exec(fs.readFileSync('src/c/lang.c', 'utf8'))[1] === i18n.LANG_CODES.join('') && i18n.LANG_NAMES.length === i18n.LANG_CODES.length, 'lang.c has the same languages');
+assert.deepStrictEqual(langH.match(/W_[A-Z]+ = W_[A-Z]+ \+ \d+/g), ['W_MONTHS = W_DAYS + 7', 'W_MONS = W_MONTHS + 12', 'W_WEEK = W_MONS + 12', 'W_ACTIVE = W_WEATHER + 9', 'W_LEFT = W_POINTS + 8'], 'lang.h: the counts');
+// keys.h numbers the message keys as the SDK did at the last build
+var keysH = {}, sdkKeys = 'build/js/message_keys.json';
+fs.readFileSync('src/c/keys.h', 'utf8').replace(/MESSAGE_KEY_(\w+) (\d+)/g, function (m, k, n) { keysH[k] = Number(n); });
+assert.deepStrictEqual(Object.keys(keysH), require('../package.json').pebble.messageKeys, 'keys.h: every key, in order');
+if (fs.existsSync(sdkKeys)) {
+  var sdk = JSON.parse(fs.readFileSync(sdkKeys, 'utf8'));
+  Object.keys(sdk).forEach(function (k) { assert.ok(!(k in keysH) || keysH[k] === sdk[k], k + ': the SDK\'s number'); });
+}
 var fontChars = require('../package.json').scripts.font.split('"')[1];
 assert.ok(jsWords.every(function (w) { return w.split('').every(function (ch) { return fontChars.indexOf(ch) >= 0; }); }), 'face words: font glyphs only');
 assert.ok('ÀÁÂÄÇÈÉÊËÌÍÎÏÑÒÓÔÖÙÚÛÜßàáâäçèéêëìíîïñòóôöùúûü'.split('').every(function (ch) { return fontChars.indexOf(ch) >= 0 && config.clean(ch, 2) === ch; }), 'clean() keeps what the font has');
