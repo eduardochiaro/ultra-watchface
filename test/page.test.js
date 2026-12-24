@@ -156,7 +156,8 @@ var document = {
 };
 // Runs the page with `state` written in, on a fresh stub DOM; returns its globals.
 // The ring is Classic unless it says: most of what follows was written on that dial.
-function load(state) {
+// `now`: the ms its clock stands at, if not the real one's
+function load(state, now) {
   if (state.settings && state.settings.RING === undefined) {
     state.settings.RING = 0;
   }
@@ -166,6 +167,9 @@ function load(state) {
   var ctx = { document: document, location: { search: '', href: '', hash: '' }, URLSearchParams: URLSearchParams, setInterval: function () {}, Math: Math,
     window: { addEventListener: function () {}, scrollTo: function () {}, pageYOffset: 0 }, history: { back: function () {} } };
   vm.createContext(ctx);
+  if (now) {
+    vm.runInContext('Date = class extends Date { constructor(...a) { super(...(a.length ? a : [' + now + '])); } };', ctx);
+  }
   page.replace('var STATE = null; //$$STATE$$', 'var STATE = ' + JSON.stringify(state) + ';')
     .match(/<script>([\s\S]*?)<\/script>/g).forEach(function (s) { vm.runInContext(s.replace(/<\/?script>/g, ''), ctx); });
   return ctx;
@@ -378,6 +382,16 @@ load({ settings: { RING: 9, HANDS: 6, NIGHT_COLOR: 0xC0 }, platform: 'emery' });
 assert.strictEqual(screen().split(/A(?:97\.5 97\.5|72\.5 72\.5) 0 1 1 [^>]* stroke="#ffffff" stroke-width="1"/).length, 3, '24-hour: black night, its two edges');
 load({ settings: { RING: 9, HANDS: 6, SCHEME: 2 }, platform: 'diorite' });
 assert.ok(/fill="#ffffff"[^>]*>24<\/text>/.test(screen()) && /fill="#000000"[^>]*>12<\/text>/.test(screen()), '24-hour, mono: white on black at night, black on white by day');
+// The notch stays under the ring complication, at midnight right under it
+[['emery', 0], ['diorite', 2]].forEach(function (v) {
+  load({ settings: { RING: 9, HANDS: 6, SCHEME: v[1], SLOT_RING: 14, TEXT_RING: 'Hello' }, platform: v[0] }, new Date(2026, 0, 1).getTime());
+  assert.strictEqual(screen().split('<polygon').length, v[1] ? 3 : 2, '24-hour: notch under the ring complication, ' + v[0]);
+});
+// A black night's outer edge stops at the ring complication, the inner one runs on
+[['emery', 0], ['diorite', 2]].forEach(function (v) {
+  load({ settings: { RING: 9, HANDS: 6, SCHEME: v[1], NIGHT_COLOR: 0xC0, SLOT_RING: 14, TEXT_RING: 'Hello' }, platform: v[0] });
+  assert.strictEqual(screen().split('stroke="#ffffff" stroke-width="1"').length - 1, 3, '24-hour: black night under the ring complication, ' + v[0]);
+});
 // Markers: 8 dots, 3 bars and a triangle, no numerals, no band color; on the rectangular ring too
 [{ RING: 10, HANDS: 6 }, { RING: 10, HANDS: 6, SQUARE: 1 }].forEach(function (s) {
   load({ settings: s, platform: s.SQUARE ? 'basalt' : 'emery' });

@@ -178,6 +178,11 @@ static GColor night_band(void) {
   return picked(g_settings.night_color, gcolor_equal(theme(accent_band()), theme(GColorWhite)) ? GColorBlack : GColorWhite);
 }
 
+// The night half is the background's color: only its edges show.
+static bool night_bare(void) {
+  return gcolor_equal(theme(night_band()), theme(GColorBlack));
+}
+
 // Per ring: the radius of the empty center the subdials fill, and how far each hand runs.
 typedef struct { int16_t center, hour, minute, second; } Reach;
 
@@ -231,8 +236,10 @@ static Track track(void) {
     return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT, DEG(6), accent_band(), true };
   }
   if (g_settings.ring == RING_24H) {
-    // Its night half, all it can reach.
-    return (Track){ (BAND_IN + RING_OUT) / 2, BAND_IN, RING_OUT, 0, night_band(), true };
+    // Its night half, all it can reach. Out from the middle as its numerals are, clear of the
+    // notch; 2px more on black and white, where that is a line as the text's. The
+    // background needs no painting: draw_24h leaves its outer edge out there.
+    return (Track){ (BAND_IN + RING_OUT) / 2 + PX(4) + PBL_IF_BW_ELSE(2, 0), night_bare() ? RING_OUT : BAND_IN, RING_OUT, 0, night_band(), true };
   }
   GColor band = picked(g_settings.band_color, GColorWhite);  // draw_band's and draw_compass's
   if (g_settings.ring == RING_SPORT) {
@@ -448,16 +455,20 @@ static void draw_railroad(GContext *ctx, GPoint c) {
 }
 
 // 2..24 along a band, a dot between each: the night, 18 to 6, on top, the day
-// below, from halfway to 7 and to 17 so 6 and 18 are all on the night's. A notch in its inner edge,
-// the background's color, is at the time, 10 minutes a step (face_stamp).
+// below, from halfway to 7 and to 17 so 6 and 18 are all on the night's.
 static void draw_24h(GContext *ctx, GPoint c) {
   GColor day = accent_band(), night = night_band();
   // Its ends under the day's; all the way round it would fringe the day's antialiased edges.
   ring_sector(ctx, c, RING_OUT, RING_OUT - BAND_IN, -DEG(98.5), DEG(98.5), night);
-  if (gcolor_equal(theme(night), theme(GColorBlack))) {
-    // The background's color: its edges.
-    ring_sector(ctx, c, RING_OUT, 1, -DEG(98.5), DEG(98.5), GColorWhite);
+  if (night_bare()) {
+    // Its edges, the outer one left out under the ring complication.
     ring_sector(ctx, c, BAND_IN + 1, 1, -DEG(98.5), DEG(98.5), GColorWhite);
+    if (s_gap) {
+      ring_sector(ctx, c, RING_OUT, 1, -DEG(98.5), -s_gap, GColorWhite);
+      ring_sector(ctx, c, RING_OUT, 1, s_gap, DEG(98.5), GColorWhite);
+    } else {
+      ring_sector(ctx, c, RING_OUT, 1, -DEG(98.5), DEG(98.5), GColorWhite);
+    }
   }
   ring_sector(ctx, c, RING_OUT, RING_OUT - BAND_IN, DEG(97.5), DEG(262.5), day);
   int r = (BAND_IN + RING_OUT) / 2 + PX(4);
@@ -469,17 +480,21 @@ static void draw_24h(GContext *ctx, GPoint c) {
       ring_number(ctx, h, c, DEG(h * 15), r, CHRONO_NUM, false, ink);
     }
   }
+}
+
+// 24-hour's notch in the band's inner edge, the background's color, at the time,
+// 10 minutes a step (face_stamp). Under the ring complication too: it tells the time.
+static void draw_notch(GContext *ctx, GPoint c) {
+  GColor day = accent_band(), night = night_band();
   int m = s_min - s_min % 10;
   int32_t a = m * TRIG_MAX_ANGLE / (24 * 60);
   const GPoint notch[] = { { BAND_IN - 1, -PX(8) }, { BAND_IN - 1, PX(8) }, { BAND_IN + PX(9), 0 } };
   const GPoint inner[] = { { BAND_IN - 3, -PX(8) }, { BAND_IN - 3, PX(8) }, { BAND_IN + PX(9) - 2, 0 } };
-  if (!ring_hides(a, BAND_IN, PX(8))) {
-    // On a half that is the background too, the band's edge goes around it.
-    bool edge = gcolor_equal(theme(m > 390 && m < 1050 ? day : night), theme(GColorBlack));
-    ring_poly(ctx, c, a, BAND_IN, notch, 3, edge ? GColorWhite : GColorBlack);
-    if (edge) {
-      ring_poly(ctx, c, a, BAND_IN, inner, 3, GColorBlack);
-    }
+  // On a half that is the background too, the band's edge goes around it.
+  bool edge = gcolor_equal(theme(m > 390 && m < 1050 ? day : night), theme(GColorBlack));
+  ring_poly(ctx, c, a, BAND_IN, notch, 3, edge ? GColorWhite : GColorBlack);
+  if (edge) {
+    ring_poly(ctx, c, a, BAND_IN, inner, 3, GColorBlack);
   }
 }
 
@@ -918,10 +933,15 @@ static void draw_face(GContext *ctx, GRect b, GPoint c) {
 #endif
   draw_dial(ctx, c);
 #if defined(RING_COMP)
+  if (s_gap && t.out > t.in) {
+    ring_sector(ctx, c, t.out, t.out - t.in, -s_gap, s_gap, t.fill);
+  }
+#endif
+  if (g_settings.ring == RING_24H) {
+    draw_notch(ctx, c);
+  }
+#if defined(RING_COMP)
   if (s_gap) {
-    if (t.out > t.in) {
-      ring_sector(ctx, c, t.out, t.out - t.in, -s_gap, s_gap, t.fill);
-    }
     theme_on(t.on_band ? t.fill : GColorClear);
     ring_place_draw(ctx, &ring);
     theme_on(GColorClear);

@@ -1398,12 +1398,12 @@
 		// half the ring, a bar or gauge a third; it hides what it reaches and 4px more.
 		var bandIn = OUT - CHR_BAND - CHR_INSET, tachOut = OUT - PX(7) - 2, bandFill = handColor("BAND_COLOR", C.white);
 		// accent_band(), night_band()
-		var accentBand = handColor("BAND_COLOR", secondCol), nightBand = handColor("NIGHT_COLOR", T(accentBand) === T(C.white) ? C.black : C.white), bandMid = Math.trunc((bandIn + OUT) / 2);
+		var accentBand = handColor("BAND_COLOR", secondCol), nightBand = handColor("NIGHT_COLOR", T(accentBand) === T(C.white) ? C.black : C.white), bandMid = Math.trunc((bandIn + OUT) / 2), bareNight = T(nightBand) === T(C.black);
 		var track = settings.RING === 1 ? { r: OUT - MIN_TICK / 2, in: OUT - MIN_TICK - 1, out: OUT + 1, step: 6, fill: C.black } :
 			tachy ? { r: Math.trunc((bandIn + tachOut) / 2), in: bandIn, out: tachOut, step: 0, fill: accentBand, onBand: true } :
 			markers || standard ? { r: bandMid, in: bandIn, out: OUT + 1, step: 6, fill: C.black } :
 			dive ? { r: bandMid, in: bandIn, out: OUT, step: 6, fill: accentBand, onBand: true } :
-			day24 ? { r: bandMid, in: bandIn, out: OUT, step: 0, fill: nightBand, onBand: true } :
+			day24 ? { r: bandMid + PX(4) + (g.bw ? 2 : 0), in: bareNight ? OUT : bandIn, out: OUT, step: 0, fill: nightBand, onBand: true } :
 			sport ? { r: OUT - Math.trunc(CHR_BAND / 2), in: OUT - CHR_BAND, out: OUT, step: 3, fill: bandFill, onBand: true } :
 			banded ? { r: Math.trunc((bandIn + OUT) / 2), in: bandIn, out: OUT, step: compass ? 5 : 3, fill: bandFill, onBand: true } :
 			{ r: Math.min(g.NUM_R_BIG, g.DIAL_R - 10 - Math.trunc((g.TEXT + 2) / 2)), in: 0, out: 0, step: 0 };
@@ -1516,12 +1516,18 @@
 				}
 			}
 		} else if (day24) {
-			// draw_24h: night on top, day below, 2..24 and a dot between each, a notch at the time
-			var at24 = bandMid + PX(4), m24 = now.getHours() * 60 + Math.floor(now.getMinutes() / 10) * 10;
+			// draw_24h: night on top, day below, 2..24 and a dot between each
+			var at24 = bandMid + PX(4);
 			sector(bandIn, OUT, -98.5, 98.5, nightBand);
-			if (T(nightBand) === T(C.black)) {
-				sector(OUT - 1, OUT, -98.5, 98.5, C.white);
+			if (bareNight) {
+				// its edges, the outer one left out under the ring complication
 				sector(bandIn, bandIn + 1, -98.5, 98.5, C.white);
+				if (gap) {
+					sector(OUT - 1, OUT, -98.5, -gap, C.white);
+					sector(OUT - 1, OUT, gap, 98.5, C.white);
+				} else {
+					sector(OUT - 1, OUT, -98.5, 98.5, C.white);
+				}
 			}
 			sector(bandIn, OUT, 97.5, 262.5, accentBand);
 			for (i = 1; i <= 24; i++) {
@@ -1530,13 +1536,6 @@
 					disc(R(i * 15, at24), PX(2), ink24);
 				} else if (i % 2 === 0 && !hides(i * 15, at24, width(String(i), g.CHRONO_NUM) / 2)) {
 					text(String(i), R(i * 15, at24), g.CHRONO_NUM, ink24, turn(i <= 6 || i >= 18 ? i * 15 : i * 15 + 180));
-				}
-			}
-			if (!hides(m24 / 4, bandIn, PX(8))) {
-				var edge24 = T(m24 > 390 && m24 < 1050 ? accentBand : nightBand) === T(C.black);
-				ringPoly(m24 / 4, bandIn, [[bandIn - 1, -PX(8)], [bandIn - 1, PX(8)], [bandIn + PX(9), 0]], edge24 ? C.white : C.black);
-				if (edge24) {
-					ringPoly(m24 / 4, bandIn, [[bandIn - 3, -PX(8)], [bandIn - 3, PX(8)], [bandIn + PX(9) - 2, 0]], C.black);
 				}
 			}
 		} else if (markers) {
@@ -1663,10 +1662,19 @@
 		}
 
 		// The ring complication over the dial, its band cleared first
-		if (gap) {
-			if (track.out > track.in) {
-				sector(track.in, track.out, -gap, gap, track.fill);
+		if (gap && track.out > track.in) {
+			sector(track.in, track.out, -gap, gap, track.fill);
+		}
+		// draw_notch: 24-hour's, at the time, under the ring complication too
+		if (day24) {
+			var m24 = now.getHours() * 60 + Math.floor(now.getMinutes() / 10) * 10;
+			var edge24 = T(m24 > 390 && m24 < 1050 ? accentBand : nightBand) === T(C.black);
+			ringPoly(m24 / 4, bandIn, [[bandIn - 1, -PX(8)], [bandIn - 1, PX(8)], [bandIn + PX(9), 0]], edge24 ? C.white : C.black);
+			if (edge24) {
+				ringPoly(m24 / 4, bandIn, [[bandIn - 3, -PX(8)], [bandIn - 3, PX(8)], [bandIn + PX(9) - 2, 0]], C.black);
 			}
+		}
+		if (gap) {
 			onBand = track.onBand ? { fill: T(track.fill), ink: T(ink(track.fill)) } : null;
 			ringDraw(ringAt);
 			onBand = null;
