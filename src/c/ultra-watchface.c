@@ -423,10 +423,8 @@ static void draw_triangle(GContext *ctx, GPoint c, int in, int out, int half, GC
 static void draw_dive(GContext *ctx, GPoint c) {
   GColor band = accent_band(), ink = ink_on(band);
   ring_band(ctx, c, RING_OUT, RING_OUT - BAND_IN, band);
-  for (int m = 1; m < 15; m++) {
-    if (m % 5) {  // a bar at 5, the numeral at 10
-      ray_ticks(ctx, c, DEG(m * 6), 1, RING_OUT - PX(7), RING_OUT - 1, 1, ink);
-    }
+  for (int m = 1; m < 15; m += 5) {  // four at a time: a bar at 5, the numeral at 10
+    ray_ticks_some(ctx, c, DEG(m * 6), 60, 4, RING_OUT - PX(7), RING_OUT - 1, 1, ink);
   }
   ray_ticks(ctx, c, DEG(30), 6, BAND_IN + PX(5), RING_OUT - PX(4), PX(4), ink);
   draw_triangle(ctx, c, BAND_IN + PX(5), RING_OUT - PX(3), PX(9), ink);
@@ -585,15 +583,20 @@ static bool plain(HandStyle style) {
   return style == HANDS_LINE || style == HANDS_NONE;
 }
 
-// Hour or minute hand, `len` px long. `width` is the plain line's.
-static void draw_hand(GContext *ctx, GPoint c, HandStyle style, int32_t angle, int len, int width, GColor color) {
+// Its rim is itself 1px larger all around: draw_hand()'s `grow`. The others are polygons, or have none.
+static bool round_ended(HandStyle style) {
+  return style == HANDS_LINE || style == HANDS_BAR || style == HANDS_PENCIL;
+}
+
+// Hour or minute hand, `len` px long. `width` is the plain line's. `grow` px larger, if round_ended().
+static void draw_hand(GContext *ctx, GPoint c, HandStyle style, int32_t angle, int len, int width, int grow, GColor color) {
   if (style == HANDS_LINE) {
-    line(ctx, c, polar(c, angle, len), width, color);
+    line(ctx, c, polar(c, angle, len), width + 2 * grow, color);
     return;
   }
   if (style == HANDS_PENCIL) {
     // From behind the pin, which covers its round base.
-    ray_bar(ctx, c, angle, -PENCIL_W / 2, len, PENCIL_W, PENCIL_EDGE, color);
+    ray_bar(ctx, c, angle, -PENCIL_W / 2 - grow, len + grow, PENCIL_W + 2 * grow, PENCIL_EDGE + 2 * grow, color);
     return;
   }
   const int s = HAND_STEM, h = HAND_W / 2;
@@ -606,7 +609,7 @@ static void draw_hand(GContext *ctx, GPoint c, HandStyle style, int32_t angle, i
     ray_poly(ctx, c, angle, p, 3, color);
     return;
   }
-  line(ctx, c, polar(c, angle, HAND_STEM), HAND_STEM_W, color);
+  line(ctx, c, polar(c, angle, HAND_STEM), HAND_STEM_W + 2 * grow, color);
   if (style == HANDS_POINTER) {
     // The bar, its base corners cut, the last HAND_W px a point.
     const GPoint p[] = { { s, 2 - h }, { s + 2, -h }, { len - HAND_W, -h }, { len, 0 },
@@ -620,24 +623,28 @@ static void draw_hand(GContext *ctx, GPoint c, HandStyle style, int32_t angle, i
     ray_poly(ctx, c, angle, p, ARRAY_LENGTH(p), color);
     return;
   }
-  ray_bar(ctx, c, angle, HAND_STEM, len, HAND_W, 0, color);
+  ray_bar(ctx, c, angle, HAND_STEM - grow, len + grow, HAND_W + 2 * grow, 0, color);
   // Outline: the background over its inside, not see-through.
   if (style == HANDS_OUTLINE) {
     ray_bar(ctx, c, angle, HAND_STEM + HAND_EDGE, len - HAND_EDGE, HAND_W - 2 * HAND_EDGE, 0, GColorBlack);
   }
 }
 
-// The hand in the background color 1px off each way first: a thin outline, so
-// it reads over the dial, the band and the other hands. Outline hands have their own.
+// The hand in the background color first, 1px larger or 1px off each way: a thin rim,
+// so it reads over the dial, the band and the other hands. Outline hands have their own.
 static void draw_hand_rimmed(GContext *ctx, GPoint c, HandStyle style, int32_t angle, int len, int width, GColor color) {
   if (style == HANDS_NONE) {
     return;
   }
   static const int8_t RIM[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
-  for (int i = 0; style != HANDS_OUTLINE && i < 4; i++) {
-    draw_hand(ctx, GPoint(c.x + RIM[i][0], c.y + RIM[i][1]), style, angle, len, width, GColorBlack);
+  if (round_ended(style)) {
+    draw_hand(ctx, c, style, angle, len, width, 1, GColorBlack);
+  } else if (style != HANDS_OUTLINE) {
+    for (int i = 0; i < 4; i++) {
+      draw_hand(ctx, GPoint(c.x + RIM[i][0], c.y + RIM[i][1]), style, angle, len, width, 0, GColorBlack);
+    }
   }
-  draw_hand(ctx, c, style, angle, len, width, color);
+  draw_hand(ctx, c, style, angle, len, width, 0, color);
 }
 
 static void draw_hour_minute(GContext *ctx, GPoint c, const struct tm *t) {

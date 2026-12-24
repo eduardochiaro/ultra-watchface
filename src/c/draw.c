@@ -508,15 +508,19 @@ void ray_bar(GContext *ctx, GPoint c, int32_t angle, int r0, int r1, int w, int 
   path_end(&f);
 }
 
-void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w, GColor color) {
+void ray_ticks_some(GContext *ctx, GPoint c, int32_t a0, int n, int count, int r0, int r1, int w, GColor color) {
   FPoint o = FPointI(c.x, c.y);
   FContext f;
   path_begin(&f, ctx, color);
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < count; i++) {
     int32_t a = a0 + i * TRIG_MAX_ANGLE / n;
     fctx_draw_line(&f, ring_fpoint(o, a, INT_TO_FIXED(r0)), ring_fpoint(o, a, INT_TO_FIXED(r1)), INT_TO_FIXED(w), FCapButt);
   }
   path_end(&f);
+}
+
+void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w, GColor color) {
+  ray_ticks_some(ctx, c, a0, n, n, r0, r1, w, color);
 }
 
 void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, GColor color) {

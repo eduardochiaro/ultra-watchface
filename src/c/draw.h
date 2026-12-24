@@ -87,6 +87,8 @@ void ring_band(GContext *ctx, GPoint c, int r, int thickness, GColor color);
 // `n` square-ended ticks evenly around `c` on the ring, the first at `a0`, from r0 to r1 px out,
 // `w` wide. Subpixel: a short graphics_draw_line between whole pixels slants.
 void ray_ticks(GContext *ctx, GPoint c, int32_t a0, int n, int r0, int r1, int w, GColor color);
+// Only the first `count` of those `n`.
+void ray_ticks_some(GContext *ctx, GPoint c, int32_t a0, int n, int count, int r0, int r1, int w, GColor color);
 // Polygon on that ray: each point is (px out along it, px across it).
 void ray_poly(GContext *ctx, GPoint c, int32_t angle, const GPoint *pts, int n, GColor color);
 // The ring's band between `r` px out and `thickness` px in, from TRIG angle a0 to a1 (a0 < a1).
