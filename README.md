@@ -15,7 +15,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 
 ## Screenshots
 ### Pebble Time 2
-![Emery](assets/emery_0.gif)
+![Emery](assets/emery_looks.gif)
 ![Emery 1](assets/emery_1.png)
 ![Emery 2](assets/emery_2.png)
 ![Emery 3](assets/emery_3.png)
@@ -24,7 +24,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 ![Emery 6](assets/emery_6.png)
 
 ### Pebble Time Round 2
-![Gabbro](assets/gabbro_0.gif)
+![Gabbro](assets/gabbro_looks.gif)
 ![Gabbro 1](assets/gabbro_1.png)
 ![Gabbro 2](assets/gabbro_2.png)
 ![Gabbro 3](assets/gabbro_3.png)
