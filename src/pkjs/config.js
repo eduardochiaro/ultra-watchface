@@ -282,7 +282,9 @@ var DEFAULTS = { SLOT_TL: 1, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, C
   // Custom API complications. Stays on the phone: the watch gets what to draw (api.js).
   APIS: [],
   // Plugin complications, the same way (plugin.js).
-  PLUGINS: [] };
+  PLUGINS: [],
+  // Saved faces, { name, settings }: on the phone, for the settings page only.
+  FACES: [] };
 var WEATHER_FREQS = [15, 30, 60, 120, 180];
 
 // name is the city, what the Location complication shows; label tells it from its namesakes.
@@ -432,7 +434,36 @@ function cleanPlugins(list) {
   });
 }
 
+// What makes the face `s` shows: its settings but the ones every face shares.
+// All of them, defaults too: a default that changes later leaves saved faces alone.
+var FACE_MAX = 8, FACE_NAME_MAX = 24;
+var SHARED = /^(UNITS|STEP_GOAL|LANG|WEEK_START|SAVER|WEATHER_\w+|APIS|PLUGINS|FACES)$/;
+function faceSettings(s) {
+  var own = {};
+  s = s || {};
+  for (var k in DEFAULTS) {
+    if (!SHARED.test(k)) {
+      own[k] = s[k];
+    }
+  }
+  s = withDefaults(own);
+  for (k in own) {
+    own[k] = s[k];
+  }
+  return own;
+}
+
+function cleanFaces(list) {
+  return (Array.isArray(list) ? list : []).slice(0, FACE_MAX).map(function (f) {
+    f = f || {};
+    return { name: String(f.name || '').trim().slice(0, FACE_NAME_MAX), settings: faceSettings(f.settings) };
+  });
+}
+
 function value(k, v) {
+  if (k === 'FACES') {
+    return cleanFaces(v);
+  }
   if (k === 'APIS') {
     return cleanApis(v);
   }
@@ -494,7 +525,7 @@ function savedSettings() {
 function toMessage(settings, platform) {
   var msg = {};
   for (var k in DEFAULTS) {
-    if (k !== 'APIS' && k !== 'PLUGINS' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
+    if (k !== 'APIS' && k !== 'PLUGINS' && k !== 'FACES' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
       msg[k] = value(k, settings[k]);
     }
   }
@@ -519,7 +550,7 @@ if (typeof module === 'object') {
     SETTINGS_KEY: SETTINGS_KEY, COMPLICATIONS: COMPLICATIONS, CENTER_COMPLICATIONS: CENTER_COMPLICATIONS, ALARM_PLATFORMS: ALARM_PLATFORMS,
     CORNERS: CORNERS, CENTERS: CENTERS, RING_PLACE: RING_PLACE, NO_RING_PLATFORMS: NO_RING_PLATFORMS, PLACES: PLACES, textMax: textMax, SCHEMES: SCHEMES, SCHEME_ACCENT: SCHEME_ACCENT, HANDS: HANDS, RINGS: RINGS, VARIANTS: VARIANTS, family: family, ZONES: ZONES, zone: zone, DATE_ID: DATE_ID, DATE_FORMATS: DATE_FORMATS, yearDays: yearDays, yearDay: yearDay, isoWeek: isoWeek,
     weekNumber: weekNumber, WEEK_STARTS: WEEK_STARTS, JOINS: JOINS, runs: runs, COUNT_ID: COUNT_ID, countDay: countDay,
-    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, WEATHER_FREQS: WEATHER_FREQS,
+    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, FACE_MAX: FACE_MAX, faceSettings: faceSettings, WEATHER_FREQS: WEATHER_FREQS,
     DEFAULTS: DEFAULTS, clean: clean, cleanCut: cleanCut, cleanText: cleanText, pluginText: pluginText, pluginFill: pluginFill, pluginShows: pluginShows, PLUGIN_PATTERN: PLUGIN_PATTERN, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
   };
 }

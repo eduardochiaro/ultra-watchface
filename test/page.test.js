@@ -848,6 +848,66 @@ load({ settings: { RING: 6 }, language: 'de_DE', platform: 'emery' });
 assert.ok(els.lang.innerHTML.indexOf('<option value="0" selected>Automatisch · Deutsch</option>') === 0 && els['ring-sum'].textContent === 'Kompass' && />O<\/text>/.test(screen()), 'auto: the watch\'s German, the compass east an O');
 console.log('ok languages');
 
+// Saved faces: the look only, whole and cleaned, 8 at most, the phone's own
+var saved = config.withDefaults({ FACES: [{ name: '  Night  ', settings: { RING: 4, TEXT_T: 'Hello', UNITS: 1, APIS: [{}], FACES: [{}] } }, null].concat(new Array(10)) }).FACES;
+assert.deepStrictEqual([saved.length, saved[0].name, saved[0].settings.RING, saved[0].settings.TEXT_T, saved[1].settings.RING], [config.FACE_MAX, 'Night', 4, 'Hell', 11]);
+assert.ok(['UNITS', 'STEP_GOAL', 'LANG', 'WEEK_START', 'SAVER', 'WEATHER_FREQ', 'WEATHER_PLACE', 'APIS', 'PLUGINS', 'FACES'].every(function (k) { return !(k in saved[0].settings); }), 'what faces share stays out');
+assert.strictEqual(config.toMessage(config.withDefaults({ FACES: saved })).FACES, undefined, 'faces are not sent to the watch');
+// On the page: add, change, load back, rename, delete; the shared settings stay
+function tap(data, id) {
+  var b = el();
+  b.id = id;
+  b.dataset = data;
+  clicks[0]({ target: { closest: function () { return b; } } });
+  return b;
+}
+function result() {
+  tap({}, 'save');
+  return JSON.parse(decodeURIComponent(ctx.location.href.split('#')[1]));
+}
+ctx = load({ settings: { RING: 4, SLOT_TL: 16, CENTER_T: 14, TEXT_T: 'AB', APIS: [{ title: 'A' }, { title: 'B' }] }, platform: 'emery' });
+assert.strictEqual(els['faces-sum'].textContent, 'None yet');
+tap({}, 'face-add');
+assert.ok(els['faces-sum'].textContent === '1 of 8 \u00B7 Face 1' && els.status.textContent === 'Unsaved changes' && /data-face-load="0" aria-pressed="true"/.test(els.faces.innerHTML), 'added, and the one on');
+tap({ ring: '2' });
+tap({ units: '1' });
+tap({}, 'face-add');
+assert.ok(/data-face-load="0" aria-pressed="false"[\s\S]*data-face-load="1" aria-pressed="true"/.test(els.faces.innerHTML), 'the second is on');
+var ids = (els.screen.innerHTML + els.faces.innerHTML).match(/ id="curve\d+"/g);
+assert.ok(ids.length > 1 && ids.every(function (id, i) { return ids.indexOf(id) === i; }), 'curved text ids are unique across the drawings');
+tap({ faceLoad: '0' });
+sent = result();
+assert.deepStrictEqual([sent.RING, sent.UNITS, sent.FACES.length, sent.FACES[1].settings.RING], [4, 1, 2, 2], 'loaded: its ring, not its units');
+// A custom complication removed: renumbered on the saved faces too
+tap({ apiRemove: '0' });
+sent = result();
+assert.deepStrictEqual([sent.SLOT_TL, sent.FACES[0].settings.SLOT_TL, sent.FACES[1].settings.SLOT_TL], [15, 15, 15]);
+tap({ apiRemove: '0' });
+assert.strictEqual(result().FACES[0].settings.SLOT_TL, 0, 'its places go empty');
+// Two taps to delete; a freed name is taken again
+var del = tap({ faceRemove: '0' });
+assert.ok(del.textContent === 'Tap again to delete' && result().FACES.length === 2, 'one tap: asks');
+clicks[0]({ target: { closest: function () { return del; } } });
+assert.deepStrictEqual(result().FACES.map(function (f) { return f.name; }), ['Face 2']);
+for (var added = 0; added < 10; added++) {
+  tap({}, 'face-add');
+}
+sent = result();
+assert.ok(sent.FACES.length === 8 && sent.FACES[1].name === 'Face 1' && els['face-add'].hidden === true, '8 at most');
+assert.deepStrictEqual(config.withDefaults(sent).FACES, sent.FACES, 'the same after a round trip');
+// A name is text, not markup
+load({ settings: { FACES: [{ name: '"><b>', settings: {} }] }, platform: 'emery' });
+tap({ faceLoad: '0' });
+assert.ok(els.faces.innerHTML.indexOf('value="&quot;>&lt;b>"') > 0 && els.faces.innerHTML.indexOf('<b>') < 0, 'names are escaped');
+// Another watch's face: shown and loaded as this one can, kept whole in the list
+ctx = load({ settings: { FACES: [{ name: 'Color', settings: { SCHEME: 1, SLOT_TL: 1, SLOT_RING: 6, HAND_COLOR: 0xF0, CENTER_T: 56 } }] }, platform: 'diorite' });
+tap({ faceLoad: '0' });
+sent = result();
+assert.deepStrictEqual([sent.SCHEME, sent.SLOT_TL, sent.HAND_COLOR, sent.CENTER_T], [3, 0, 0, 0]);
+assert.deepStrictEqual([sent.FACES[0].settings.SCHEME, sent.FACES[0].settings.SLOT_TL, sent.FACES[0].settings.HAND_COLOR, sent.FACES[0].settings.CENTER_T], [1, 1, 0xF0, 56]);
+assert.ok(/data-face-load="0" aria-pressed="true"/.test(els.faces.innerHTML), 'on, as this watch shows it');
+console.log('ok saved faces');
+
 // getWeather asks only what the face shows: nothing at all without a weather complication, the AQI only for its own
 function fetched(settings) {
   var urls = [];

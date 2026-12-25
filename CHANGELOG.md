@@ -2,6 +2,7 @@
 
 ## 3.5.0
 
+- **Saved faces:** keep up to 8 faces in Settings, each with a small preview and a name, and tap one to bring it back. A face keeps its complications, colors, ring, hands and seconds; units, language, weather, step goal and battery saver are shared by all of them. They are kept on the phone.
 - **A new Standard ring:** 12, 3, 6 and 9 with a short line at every hour, and the larger center for the subdials. New installs start with it. The old default is now called **Classic**; if you have saved your settings, your ring stays as it was.
 - **Four more new rings:**
   - **Dive:** a diving bezel, a triangle at 12, a tick a minute up to 15, then 10 to 50, on a colored band.

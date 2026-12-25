@@ -11,6 +11,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 - **Seven hands.** Line, Bar, Outline, Pencil, Pointer, Sword or Dauphine hands, one style for both or one each, each in its own color. Or none, with the time in a complication.
 - **Six languages.** English, French, German, Dutch, Italian or Spanish, on the face and the settings page. Accented letters too: "Zürich", "São Paulo".
 - **Live preview.** The settings page draws your watch's face as you change it.
+- **Saved faces.** Keep up to 8 and switch between them in the settings.
 - **No account, no API key.** Weather and air quality come from [Open-Meteo](https://open-meteo.com), refreshed every 30 minutes, or as often as you set. The Location complication names your city with [BigDataCloud](https://www.bigdatacloud.com), asked only while it is on the face.
 
 ## Screenshots
@@ -68,6 +69,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 ### Settings
 | Setting | What it does |
 | --- | --- |
+| Saved faces | Up to 8 faces, each with a preview and a name. **Add current face** keeps the one you have now; tap a face to load it, then **Save** to send it to the watch. Added, renamed and deleted faces are kept once you Save too. A face keeps its complications, colors, ring, hands and seconds hand options; units, language, week start, weather, step goal, battery saver, and the custom and plugin complications themselves are shared by all of them. They stay on the phone. |
 | Corners | The four arc gauges outside the dial: top left, top right, bottom left, bottom right. Time 2 and Round 2 only. |
 | Join corners | One complication across two corners, its bar running on through the gap. Time 2: the top pair and the bottom pair. Round 2: any neighbors, up to all four as one closed ring, its labels at 6 o'clock. The run shows the complication picked in its left corner (the bottom one for a side). |
 | Center | The four subdials inside the dial: top, left, right, bottom. |

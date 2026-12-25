@@ -131,15 +131,23 @@
 	.place button { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ground); text-align: left; font-weight: 700; }
 	.place small { margin-top: 6px; }
 	.api input:invalid { box-shadow: inset 0 0 0 2px #c0392b; }
-	.api button, #api-add, #plugin-add { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
+	.api button, #api-add, #plugin-add, #face-add { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
 	.api .palette button { min-height: 0; border: 0; border-radius: 0; }
 	.api [data-color] > button[data-argb="0"] { width: 100%; }
 	.tags { display: flex; flex-wrap: wrap; gap: 6px; }
 	.api button.tag { min-height: 32px; padding: 0 10px; border-radius: 16px; font-size: 13px; color: var(--accent); cursor: grab; touch-action: none; }
 	/* The tag under the finger while it's dragged; not hit, so the field below it is */
 	.ghost { position: fixed; z-index: 10; pointer-events: none; transform: translate(-50%, -150%); padding: 6px 10px; border: 1px solid var(--accent); border-radius: 16px; background: var(--card); color: var(--accent); font-size: 13px; font-weight: 700; }
+	/* Saved faces: the picture loads one, its name and Delete under it */
+	#faces { margin-bottom: 10px; }
+	.saved { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; }
+	.saved .wear { display: flex; justify-content: center; padding: 10px 0; border: 2px solid transparent; border-radius: 10px; background: var(--ground); }
+	.saved .wear[aria-pressed="true"] { border-color: var(--accent); }
+	.saved input { width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ground); font-weight: 700; }
+	.saved .delete { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
+	.saved .delete[data-sure] { border-color: #c0392b; background: #c0392b; color: #fff; }
 	.drop { outline: 2px solid var(--accent); outline-offset: 2px; }
-	#api-add, #plugin-add { width: 100%; }
+	#api-add, #plugin-add, #face-add { width: 100%; }
 </style>
 </head>
 <body>
@@ -160,6 +168,10 @@
 </header>
 
 <main id="home">
+	<div class="card">
+		<a class="row" href="#faces"><span>Saved faces<small id="faces-sum"></small></span></a>
+	</div>
+
 	<section>
 		<h2>Face</h2>
 		<div class="card">
@@ -246,6 +258,15 @@
 </main>
 
 <!-- The index's pages: one shows at a time, by the URL's hash. data-title goes in the header. -->
+<section class="page" id="page-faces" data-title="Saved faces" hidden>
+	<div>
+		<p class="soft" style="margin: 0 0 8px">Up to 8. Tap one to load it in place of the face you have now, then Save to send it to the watch. New, renamed and deleted faces are kept once you Save too.</p>
+		<p class="soft" style="margin: 0 0 12px">A face keeps its complications, colors, ring, hands and seconds. Units, language, weather, step goal and battery saver stay as they are.</p>
+		<div class="grid" id="faces"></div>
+		<button type="button" id="face-add">Add current face</button>
+	</div>
+</section>
+
 <section class="page" id="page-corners" data-title="Corners" hidden>
 	<p class="soft" style="margin: 0 0 8px">Joined corners show one complication, its bar running on through the gap between them.</p>
 	<div class="card" id="joins" style="margin-bottom: 12px"></div>
@@ -549,26 +570,30 @@
 	var g = GEO[state.platform] || GEO.emery;
 	function PX(v) { return Math.trunc(v * g.SCALE / 100); }  // PX() in ultra-watchface.c
 	// What the watch can't show: corners on lite, color on black and white. Hidden in the page, sent as none.
-	if (g.lite) {
-		CORNERS.forEach(function (c) { settings[c.key] = 0; });
-	}
+	// A saved face goes through it when it's loaded, and stays whole in the list for another watch.
 	var RINGED = NO_RING_PLATFORMS.indexOf(state.platform) < 0;
-	if (!RINGED) {
-		settings.SLOT_RING = 0;
-	}
 	// No alarm service in the SDK there: no next alarm (56).
 	var ALARMS = !GEO[state.platform] || ALARM_PLATFORMS.indexOf(state.platform) >= 0;
-	if (!ALARMS) {
-		PLACES.forEach(function (c) {
-			if (settings[c.key] === 56) {
-				settings[c.key] = 0;
-			}
-		});
+	function fitWatch() {
+		if (g.lite) {
+			CORNERS.forEach(function (c) { settings[c.key] = 0; });
+		}
+		if (!RINGED) {
+			settings.SLOT_RING = 0;
+		}
+		if (!ALARMS) {
+			PLACES.forEach(function (c) {
+				if (settings[c.key] === 56) {
+					settings[c.key] = 0;
+				}
+			});
+		}
+		if (g.bw) {
+			settings.SCHEME = lightScheme(settings.SCHEME) ? 3 : 2;  // black on white, white on black
+			settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = settings.NIGHT_COLOR = 0;
+		}
 	}
-	if (g.bw) {
-		settings.SCHEME = lightScheme(settings.SCHEME) ? 3 : 2;  // black on white, white on black
-		settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = settings.NIGHT_COLOR = 0;
-	}
+	fitWatch();
 	var C = { black: "#000000", white: "#FFFFFF", dg: "#555555", lg: "#AAAAAA", track: "#000055", green: "#00FF00",
 		accent: "#FFAA00", picton: "#55AAFF", red: "#FF0000", celeste: "#AAFFFF", melon: "#FFAAAA",
 		candy: "#AA0000", rose: "#550000", cyan: "#00FFFF",
@@ -778,6 +803,7 @@
 		return String(settings.UNITS === 1 ? Math.trunc(m * 3281 / 1000) : m);
 	}
 
+	var curves = 0;  // ids of face()'s curved texts: the saved faces' pictures share the page with the preview
 	function face(now) {
 		var cx = g.w / 2, cy = g.h / 2, scheme = settings.SCHEME, out = [];
 		// theme_on(): while set ({ fill, ink }, themed), drawing is on a ring's band: black is
@@ -854,7 +880,6 @@
 		// Curved text in draw.c, centered on angle a: clockwise on the top half, the
 		// other way on the bottom so it reads upright. The path is the baseline, half
 		// a cap height off r.
-		var curves = 0;
 		function along(s, a, r, cap, c) {
 			if (meas) {
 				var h = width(String(s), cap) / 2 / r * 180 / Math.PI;
@@ -2052,6 +2077,27 @@
 		$("screen").innerHTML = face(new Date());
 	}
 
+	// Saved face `f` on, as this watch shows it, while `fn` runs
+	function wearing(f, fn) {
+		var mine = settings;
+		settings = Object.assign({}, mine, f.settings);
+		fitWatch();
+		var out = fn();
+		settings = mine;
+		return out;
+	}
+	function faceName(i) { return settings.FACES[i].name.trim() || _("Face {0}", i + 1); }
+	function buildFaces() {
+		var now = new Date(), mine = JSON.stringify(faceSettings(settings));
+		$("faces").innerHTML = settings.FACES.map(function (f, i) {
+			var on = wearing(f, function () { return JSON.stringify(faceSettings(settings)) === mine; });
+			return '<div class="card saved"><button type="button" class="wear" data-face-load="' + i + '" aria-pressed="' + on + '" aria-label="' + esc(_("Load {0}", faceName(i))) +
+				'"><span class="screen' + (g.round ? " round" : "") + '">' + wearing(f, function () { return face(now); }) + "</span></button>" +
+				'<input type="text" data-face-name="' + i + '" value="' + esc(f.name) + '" maxlength="' + FACE_NAME_MAX + '" autocomplete="off" placeholder="' + esc(_("Face {0}", i + 1)) +
+				'" aria-label="' + esc(_("Name")) + '"><button type="button" class="delete" data-face-remove="' + i + '">' + _("Delete") + "</button></div>";
+		}).join("");
+	}
+
 	// A complication's name in the pickers; a kind goes by its family's
 	function compLabel(id) {
 		if (isApi(id)) {
@@ -2107,6 +2153,9 @@
 		$("status").textContent = _(dirty ? "Unsaved changes" : "Saved to watch");
 		$("corners-sum").textContent = names(CORNERS.filter(function (c) { return owners().indexOf(c.key) >= 0; }));
 		$("center-sum").textContent = names(CENTERS);
+		$("faces-sum").textContent = settings.FACES.length ? _("{0} of {1}", settings.FACES.length, FACE_MAX) + " \u00B7 " +
+			settings.FACES.map(function (f, i) { return faceName(i); }).join(", ") : _("None yet");
+		$("face-add").hidden = settings.FACES.length >= FACE_MAX;
 		$("custom-sum").textContent = settings.APIS.length ? _("{0} of {1}", settings.APIS.length, API_MAX) + " · " +
 			settings.APIS.map(function (a, i) { return compLabel(API_ID + i); }).join(", ") : _("None yet");
 		$("plugins-sum").textContent = settings.PLUGINS.length ? _("{0} of {1}", settings.PLUGINS.length, PLUGIN_MAX) + " \u00B7 " +
@@ -2506,6 +2555,10 @@
 		edited();
 	});
 	document.addEventListener("input", function (e) {
+		if (e.target.dataset.faceName) {
+			settings.FACES[e.target.dataset.faceName].name = e.target.value;
+			return edited();
+		}
 		var k = e.target.dataset.text, field = e.target.dataset.field, pfield = e.target.dataset.pfield;
 		if (pfield) {
 			var p = settings.PLUGINS[e.target.dataset.plugin], v = e.target.value;
@@ -2669,6 +2722,19 @@
 			e.dataTransfer.setData("text/plain", e.target.dataset.pattern);
 		}
 	});
+	// A custom or plugin card gone, `gone` its complication: places showing it go empty, on
+	// the saved faces too; the ones after it (`is` tells its kind) move down a number.
+	function cardGone(gone, is) {
+		[settings].concat(settings.FACES.map(function (f) { return f.settings; })).forEach(function (s) {
+			PLACES.forEach(function (p) {
+				if (s[p.key] === gone) {
+					s[p.key] = 0;
+				} else if (is(s[p.key]) && s[p.key] > gone) {
+					s[p.key]--;
+				}
+			});
+		});
+	}
 	document.addEventListener("click", function (e) {
 		var b = e.target.closest("button");
 		if (!b) {
@@ -2726,25 +2792,40 @@
 			searchRun++;
 			$("place-q").value = "";
 			buildPlaces();
+		} else if (b.id === "face-add") {
+			if (settings.FACES.length >= FACE_MAX) {
+				return;
+			}
+			var n = 1;
+			while (settings.FACES.some(function (f) { return f.name === _("Face {0}", n); })) {
+				n++;
+			}
+			settings.FACES.push({ name: _("Face {0}", n), settings: faceSettings(settings) });
+			buildFaces();
+		} else if (b.dataset.faceLoad) {
+			Object.assign(settings, settings.FACES[b.dataset.faceLoad].settings);
+			fitWatch();
+			buildPickers();
+			buildFaces();
+		} else if (b.dataset.faceRemove) {
+			if (!b.dataset.sure) {  // a second tap deletes
+				b.dataset.sure = "1";
+				b.textContent = _("Tap again to delete");
+				return;
+			}
+			settings.FACES.splice(b.dataset.faceRemove, 1);
+			buildFaces();
 		} else if (b.id === "api-add" || b.dataset.apiRemove) {
 			if (b.id === "api-add") {
 				apiOpen[settings.APIS.length] = true;
 				settings.APIS.push({ url: "", freq: 10, type: 0, title: "", header: "", text: "", min: "0", max: "100" });
 			} else {
-				// Places showing it go empty; the ones after it move down a number.
-				var gone = API_ID + +b.dataset.apiRemove;
 				settings.APIS.splice(b.dataset.apiRemove, 1);
 				if (state.api) {
 					state.api.splice(b.dataset.apiRemove, 1);
 				}
 				apiOpen.splice(b.dataset.apiRemove, 1);
-				PLACES.forEach(function (p) {
-					if (settings[p.key] === gone) {
-						settings[p.key] = 0;
-					} else if (isApi(settings[p.key]) && settings[p.key] > gone) {
-						settings[p.key]--;
-					}
-				});
+				cardGone(API_ID + +b.dataset.apiRemove, isApi);
 			}
 			buildApis();
 			buildPickers();
@@ -2753,20 +2834,12 @@
 				pluginOpen[settings.PLUGINS.length] = true;
 				settings.PLUGINS.push(newPlugin());
 			} else {
-				// Places showing it go empty; the ones after it move down a number.
-				var lost = PLUGIN_ID + +b.dataset.pluginRemove;
 				settings.PLUGINS.splice(b.dataset.pluginRemove, 1);
 				if (state.plugin) {
 					state.plugin.splice(b.dataset.pluginRemove, 1);
 				}
 				pluginOpen.splice(b.dataset.pluginRemove, 1);
-				PLACES.forEach(function (p) {
-					if (settings[p.key] === lost) {
-						settings[p.key] = 0;
-					} else if (isPlugin(settings[p.key]) && settings[p.key] > lost) {
-						settings[p.key]--;
-					}
-				});
+				cardGone(PLUGIN_ID + +b.dataset.pluginRemove, isPlugin);
 			}
 			buildPlugins();
 			buildPickers();
@@ -2823,6 +2896,9 @@
 		$("home").hidden = !!title;
 		$("back").hidden = !title;
 		$("title").textContent = title || "Ultra";
+		if (name === "faces") {
+			buildFaces();  // only here: they are up to 8 drawings, in the page's language
+		}
 		window.scrollTo(0, title ? 0 : homeY);
 		fitTitle();
 	}
