@@ -20,6 +20,8 @@
 	}
 	* { box-sizing: border-box; }
 	[hidden] { display: none !important; }
+	/* iOS ignores user-scalable=no: without this, two quick taps on a button zoom the page */
+	html { touch-action: manipulation; }
 	body {
 		margin: 0;
 		background: var(--ground);
