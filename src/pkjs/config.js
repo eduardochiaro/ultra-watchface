@@ -16,6 +16,7 @@ var COMPLICATIONS = [
   { group: 'Weather', label: 'Weather', value: 12 },
   { group: 'Weather', label: 'Temperature', value: 2 },
   { group: 'Weather', label: 'Chance of rain', value: 4 },
+  { group: 'Weather', label: 'Snowfall today', value: 67 },
   { group: 'Weather', label: 'Humidity', value: 13 },
   { group: 'Weather', label: 'Wind', value: 25 },
   { group: 'Weather', label: 'Air quality', value: 7 },
@@ -53,6 +54,7 @@ var CENTER_COMPLICATIONS = [
   { group: 'Weather', label: 'Weather', value: 12 },
   { group: 'Weather', label: 'Temperature', value: 2 },
   { group: 'Weather', label: 'Chance of rain', value: 4 },
+  { group: 'Weather', label: 'Snowfall today', value: 67 },
   { group: 'Weather', label: 'Humidity', value: 13 },
   { group: 'Weather', label: 'Wind', value: 25 },
   { group: 'Weather', label: 'Air quality', value: 7 },
@@ -87,6 +89,7 @@ var CENTER_COMPLICATIONS = [
 var VARIANTS = [
   [{ label: 'Today', value: 2 }, { label: 'Now', value: 46 }, { label: 'Feels like', value: 47 }], // Temperature
   [{ label: 'Today', value: 4 }, { label: 'Hourly', value: 39 }],     // Chance of rain
+  [{ label: 'Amount', value: 67 }, { label: 'Bar', value: 68 }, { label: 'Gauge', value: 69 }], // Snowfall today
   [{ label: 'Sections', value: 7 }, { label: 'Gauge', value: 27 }],   // Air quality
   [{ label: 'Sections', value: 11 }, { label: 'Gauge', value: 28 }],  // UV index
   [{ label: 'Total', value: 29 }, { label: 'Active', value: 30 }],    // Calories
@@ -283,8 +286,10 @@ var DEFAULTS = { SLOT_TL: 1, SLOT_TR: 2, SLOT_BL: 3, SLOT_BR: 4, CENTER_T: 14, C
   APIS: [],
   // Plugin complications, the same way (plugin.js).
   PLUGINS: [],
-  // Saved faces, { name, settings }: on the phone, for the settings page only.
-  FACES: [] };
+  // Saved faces, { name, settings }: on the phone, for the settings page and the schedule.
+  FACES: [],
+  // When the phone switches between them (schedule.js), see cleanSchedule().
+  SCHEDULE: {} };
 var WEATHER_FREQS = [15, 30, 60, 120, 180];
 
 // name is the city, what the Location complication shows; label tells it from its namesakes.
@@ -437,7 +442,7 @@ function cleanPlugins(list) {
 // What makes the face `s` shows: its settings but the ones every face shares.
 // All of them, defaults too: a default that changes later leaves saved faces alone.
 var FACE_MAX = 8, FACE_NAME_MAX = 24;
-var SHARED = /^(UNITS|STEP_GOAL|LANG|WEEK_START|SAVER|WEATHER_\w+|APIS|PLUGINS|FACES)$/;
+var SHARED = /^(UNITS|STEP_GOAL|LANG|WEEK_START|SAVER|WEATHER_\w+|APIS|PLUGINS|FACES|SCHEDULE)$/;
 function faceSettings(s) {
   var own = {};
   s = s || {};
@@ -460,7 +465,72 @@ function cleanFaces(list) {
   });
 }
 
+// What a rule can wait for besides the time. Rain to dark: the phone's last
+// weather. The rest only the watch knows: WATCH_* in src/c/ultra-watchface.c.
+var WHENS = [{ value: '', label: 'Always' }, { value: 'rain', label: 'Raining' }, { value: 'snow', label: 'Snowing' },
+  { value: 'day', label: 'Daylight' }, { value: 'night', label: 'After dark' }, { value: 'quiet', label: 'Quiet Time is on' },
+  { value: 'charging', label: 'On the charger' }, { value: 'low', label: 'Battery low' }];
+
+// The schedule: { on, face, rules }. face is the standard one, shown when no
+// rule applies: an index in FACES, -1 not picked yet, and nothing is switched then.
+// A rule: { face, days, from, to, when }. days: a bit per getDay(). from, to:
+// minutes of the day, `to` not in it; past midnight when it is the smaller, all
+// day when they are the same. when: a WHENS value.
+var RULE_MAX = 10;
+function cleanSchedule(v, faces) {
+  function index(i) { return typeof i === 'number' && i >= 0 && i < faces && i % 1 === 0 ? i : -1; }
+  function minute(m) { return Math.min(1439, Math.max(0, Math.round(m) || 0)); }
+  v = v || {};
+  return {
+    on: v.on && faces ? 1 : 0,
+    face: index(v.face),
+    rules: (Array.isArray(v.rules) ? v.rules : []).map(function (r) {
+      r = r || {};
+      return { face: index(r.face), days: r.days & 127, from: minute(r.from), to: minute(r.to),
+        when: WHENS.some(function (w) { return w.value === r.when; }) ? r.when : '' };
+    }).filter(function (r) { return r.face >= 0; }).slice(0, RULE_MAX)
+  };
+}
+
+// Saved face `i` deleted: its rules go too, and the standard face is to be
+// picked again if it was the one. The faces after it move down a number.
+function faceGone(schedule, i) {
+  function moved(f) { return f === i ? -1 : f > i ? f - 1 : f; }
+  schedule.face = moved(schedule.face);
+  schedule.rules = schedule.rules.filter(function (r) { return r.face !== i; });
+  schedule.rules.forEach(function (r) { r.face = moved(r.face); });
+}
+
+// GColor8 argb; color_light() in draw.c.
+function isLight(argb) { return ((argb >> 4) & 3) * 299 + ((argb >> 2) & 3) * 587 + (argb & 3) * 114 > 1500; }
+
+// What the watch can't show, sent as none: corners on the older ones, the ring
+// complication and the next alarm where there is none, color on black and white.
+// An unknown `platform` shows it all.
+function fitWatch(s, platform) {
+  if (['basalt', 'chalk', 'diorite', 'flint'].indexOf(platform) >= 0) {
+    CORNERS.forEach(function (c) { s[c.key] = 0; });
+  }
+  if (NO_RING_PLATFORMS.indexOf(platform) >= 0) {
+    s.SLOT_RING = 0;
+  }
+  if (platform && ALARM_PLATFORMS.indexOf(platform) < 0) {
+    PLACES.forEach(function (c) {
+      if (s[c.key] === 56) {
+        s[c.key] = 0;
+      }
+    });
+  }
+  if (platform === 'diorite' || platform === 'flint') {
+    s.SCHEME = (s.SCHEME === SCHEME_ACCENT ? isLight(s.BG_COLOR) : s.SCHEME & 1) ? 3 : 2;  // black on white, white on black
+    s.HAND_COLOR = s.MINUTE_COLOR = s.SECOND_COLOR = s.BAND_COLOR = s.NIGHT_COLOR = 0;
+  }
+}
+
 function value(k, v) {
+  if (k === 'SCHEDULE') {
+    return v;  // withDefaults() cleans it: it goes by how many faces there are
+  }
   if (k === 'FACES') {
     return cleanFaces(v);
   }
@@ -499,6 +569,7 @@ function withDefaults(saved) {
   for (var k in DEFAULTS) {
     s[k] = value(k, saved && saved[k] !== undefined ? saved[k] : DEFAULTS[k]);
   }
+  s.SCHEDULE = cleanSchedule(s.SCHEDULE, s.FACES.length);
   CENTERS.forEach(function (p) {
     if (s[p.key] === PLAIN_ID) {
       s[p.key] = DATE_ID;
@@ -525,7 +596,7 @@ function savedSettings() {
 function toMessage(settings, platform) {
   var msg = {};
   for (var k in DEFAULTS) {
-    if (k !== 'APIS' && k !== 'PLUGINS' && k !== 'FACES' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
+    if (k !== 'APIS' && k !== 'PLUGINS' && k !== 'FACES' && k !== 'SCHEDULE' && k.indexOf('WEATHER_') !== 0 && k.indexOf('DATE_') !== 0 && k.indexOf('COUNT_') !== 0) {  // the phone's own
       msg[k] = value(k, settings[k]);
     }
   }
@@ -550,7 +621,7 @@ if (typeof module === 'object') {
     SETTINGS_KEY: SETTINGS_KEY, COMPLICATIONS: COMPLICATIONS, CENTER_COMPLICATIONS: CENTER_COMPLICATIONS, ALARM_PLATFORMS: ALARM_PLATFORMS,
     CORNERS: CORNERS, CENTERS: CENTERS, RING_PLACE: RING_PLACE, NO_RING_PLATFORMS: NO_RING_PLATFORMS, PLACES: PLACES, textMax: textMax, SCHEMES: SCHEMES, SCHEME_ACCENT: SCHEME_ACCENT, HANDS: HANDS, RINGS: RINGS, VARIANTS: VARIANTS, family: family, ZONES: ZONES, zone: zone, DATE_ID: DATE_ID, DATE_FORMATS: DATE_FORMATS, yearDays: yearDays, yearDay: yearDay, isoWeek: isoWeek,
     weekNumber: weekNumber, WEEK_STARTS: WEEK_STARTS, JOINS: JOINS, runs: runs, COUNT_ID: COUNT_ID, countDay: countDay,
-    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, FACE_MAX: FACE_MAX, faceSettings: faceSettings, WEATHER_FREQS: WEATHER_FREQS,
+    API_ID: API_ID, API_MAX: API_MAX, API_TYPES: API_TYPES, PLUGIN_ID: PLUGIN_ID, PLUGIN_MAX: PLUGIN_MAX, FACE_MAX: FACE_MAX, faceSettings: faceSettings, WHENS: WHENS, RULE_MAX: RULE_MAX, faceGone: faceGone, fitWatch: fitWatch, WEATHER_FREQS: WEATHER_FREQS,
     DEFAULTS: DEFAULTS, clean: clean, cleanCut: cleanCut, cleanText: cleanText, pluginText: pluginText, pluginFill: pluginFill, pluginShows: pluginShows, PLUGIN_PATTERN: PLUGIN_PATTERN, withDefaults: withDefaults, savedSettings: savedSettings, toMessage: toMessage
   };
 }

@@ -110,7 +110,10 @@
       "TEXT_RING",
       "ZONE_RING",
       "MINUTE_HANDS",
-      "NIGHT_COLOR"
+      "NIGHT_COLOR",
+      "WATCH_STATE",
+      "SNOW",
+      "SNOW_FALLEN"
     ],
     "resources": {
       "media": [

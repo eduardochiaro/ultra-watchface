@@ -7,7 +7,7 @@
 // shorter saved copy leaves them as initialized below.
 #define PK_WEATHER 25
 
-Weather g_weather = { .wind = -1, .feels = FEELS_UNKNOWN };
+Weather g_weather = { .wind = -1, .feels = FEELS_UNKNOWN, .snow = -1 };
 
 void weather_init(void) {
   persist_read_data(PK_WEATHER, &g_weather, sizeof(g_weather));
@@ -18,7 +18,7 @@ static const struct { uint16_t key; uint8_t at; } FIELDS[] = {  // int16_t each
   FIELD(TEMP, temp), FIELD(TEMP_MIN, temp_min), FIELD(TEMP_MAX, temp_max), FIELD(RAIN, rain), FIELD(AQI, aqi),
   FIELD(UV, uv), FIELD(HUMIDITY, humidity), FIELD(CONDITION, condition), FIELD(ELEVATION, elevation),
   FIELD(SUNRISE, sunrise), FIELD(SUNSET, sunset), FIELD(WIND, wind), FIELD(WIND_DIR, wind_dir),
-  FIELD(PRESSURE, pressure), FIELD(FEELS, feels),
+  FIELD(PRESSURE, pressure), FIELD(FEELS, feels), FIELD(SNOW, snow), FIELD(SNOW_FALLEN, snow_fallen),
 };
 
 bool weather_handle_message(DictionaryIterator *iter, bool *changed) {

@@ -42,6 +42,8 @@ static const Subdial SUBDIAL[COMP_COUNT] = {
   [COMP_AMPM] = center_ampm_draw,
   [COMP_ALARM] = center_alarm_draw,
   [COMP_BLUETOOTH] = center_bluetooth_draw, [COMP_QUIET] = center_quiet_draw,
+  [COMP_SNOW] = center_snow_draw, [COMP_SNOW_BAR] = center_snow_bar_draw,
+  [COMP_SNOW_GAUGE] = center_snow_gauge_draw,
 };
 
 // The subdial at CenterPos `i`.

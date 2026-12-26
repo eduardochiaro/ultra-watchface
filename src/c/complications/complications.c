@@ -40,6 +40,9 @@ static const ComplicationDraw DRAW[COMP_COUNT] = {
   [COMP_ALARM]   = comp_alarm_draw,
   [COMP_BLUETOOTH] = comp_bluetooth_draw,
   [COMP_QUIET]   = comp_quiet_draw,
+  [COMP_SNOW]    = comp_snow_draw,
+  [COMP_SNOW_BAR] = comp_snow_bar_draw,
+  [COMP_SNOW_GAUGE] = comp_snow_gauge_draw,
 };
 
 void complication_draw(ComplicationId id, GContext *ctx, const Slot *s) {

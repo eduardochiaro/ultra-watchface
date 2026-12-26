@@ -690,6 +690,45 @@ assert.ok(screen().indexOf('>29.91 inHg</text>') > 0 && screen().indexOf('>28.6<
 load({ settings: { SLOT_TL: 44 }, weather: { TEMP: 1 }, platform: 'emery' });
 assert.ok(screen().indexOf('>1016</text>') > 0, 'no pressure fetched yet: the sample');
 
+// Snowfall: mm on the wire, cm or inches on the face, a decimal under 10
+function snowed(cm) {
+  return require('../src/pkjs/weather').buildMessage({ current: {}, daily: { temperature_2m_min: [1], temperature_2m_max: [2], precipitation_probability_max: [3], snowfall_sum: cm } }, null);
+}
+assert.deepStrictEqual([snowed([3.43]).SNOW, snowed([0]).SNOW, snowed([null]).SNOW, snowed(undefined).SNOW], [34, 0, -1, -1]);
+[[3.43, 0, '3.4', 'cm'], [0, 0, '0', 'cm'], [14.7, 0, '15', 'cm'], [3.43, 1, '1.3', 'in'], [30.5, 1, '12', 'in']].forEach(function (t) {
+  load({ settings: { SLOT_TL: 67, CENTER_T: 67, UNITS: t[1] }, weather: snowed([t[0]]), platform: 'emery' });
+  svg = screen();
+  assert.ok(svg.indexOf('>' + t[2] + t[3] + '</text>') > 0 && svg.indexOf('>' + t[2] + '</text>') > 0 && svg.indexOf('>' + t[3] + '</text>') > 0, 'snowfall: ' + t[2] + t[3]);
+});
+
+// Its gauge: today's hours up to now, of the day's total; yesterday's and the ones to come don't count
+function snowing(now, total) {
+  var time = [], cm = [];
+  for (var i = 0; i < 48; i++) {  // 15:00 the day before to 14:00 the day after, 1 cm an hour
+    time.push(new Date(Date.UTC(2026, 11, 25, 15 + i)).toISOString().slice(0, 16));
+    cm.push(1);
+  }
+  return require('../src/pkjs/weather').buildMessage({ current: { time: now }, utc_offset_seconds: 3600, daily: { temperature_2m_min: [1], temperature_2m_max: [2],
+    precipitation_probability_max: [3], snowfall_sum: [total] }, hourly: { time: time, snowfall: cm, precipitation_probability: cm.map(function (c, i) { return i; }) } }, null);
+}
+weather = snowing('2026-12-26T15:45', 24);
+assert.strictEqual(weather.SNOW_FALLEN, 160, '16 of 24 cm');
+assert.deepStrictEqual([weather.RAIN_START, weather.RAIN_HOURS], [Date.UTC(2026, 11, 26, 13) / 3600000, [23, 24, 25, 26, 27, 28, 29, 30, 31]], 'hourly rain: from the hour before, not the day before');
+assert.deepStrictEqual([snowing('2026-12-26T15:45', 0).SNOW_FALLEN, snowing('2026-12-26T15:45', 10).SNOW_FALLEN, snowed([3]).SNOW_FALLEN, snowed(undefined).SNOW_FALLEN], [0, 100, 0, 0], 'no snow, more than the total, no hours');
+load({ settings: { SLOT_TL: 68, SLOT_BR: 0, CENTER_T: 68 }, weather: weather, platform: 'emery' });  // no rain: the same blue
+svg = screen();
+assert.ok(svg.indexOf('>24cm</text>') > 0 && svg.indexOf('>CM</text>') > 0 && svg.split('stroke="#55aaff"').length - 1 === 2, 'snowfall bar: the total, a fill in the corner and the subdial');
+load({ settings: { SLOT_TL: 69, CENTER_T: 69 }, weather: weather, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('>16cm</text>') > 0 && svg.indexOf('>16</text>') > 0 && svg.indexOf('>CM</text>') > 0 && svg.split('>24</text>').length - 1 === 2 && svg.split('stroke="#0055ff"').length - 1 === 2,
+  'snowfall gauge: what has fallen, the total its max, the whole arc in color, corner and subdial');
+load({ settings: { CENTER_T: 69 }, weather: weather, platform: 'basalt' });
+assert.ok(screen().indexOf('>16</text>') > 0 && screen().indexOf('>CM</text>') < 0, 'snowfall gauge, small screens: no unit');
+load({ settings: { SLOT_TL: 69, CENTER_T: 69 }, weather: snowed([0]), platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('>0cm</text>') > 0 && svg.indexOf('stroke="#0055ff"') < 0, 'snowfall gauge, no snow today: a bare track');
+assert.deepStrictEqual([config.family(68), config.family(69)], [67, 67]);
+
 // Active calories: its own complication, corner and subdial
 load({ settings: { SLOT_TL: 30, CENTER_T: 30 }, platform: 'emery' });
 assert.ok(screen().split('>310</text>').length - 1 === 2 && screen().indexOf('1480') < 0, 'active calories');
@@ -831,6 +870,7 @@ var english = (markup.match(/>[^<]+</g) || []).map(function (t) { return t.slice
   .concat((html.match(/_\("[^"]+"/g) || []).map(function (c) { return c.slice(3, -1).replace(/\\'/g, "'"); }))
   .concat(config.COMPLICATIONS.concat(config.CENTER_COMPLICATIONS, config.ZONES, [].concat.apply([], config.VARIANTS)).map(function (o) { return o.group; }).filter(Boolean))
   .concat(config.COMPLICATIONS.concat(config.CENTER_COMPLICATIONS, [].concat.apply([], config.VARIANTS), config.CORNERS, config.CENTERS, config.WEEK_STARTS, config.JOINS).map(function (o) { return o.label; }))
+  .concat(config.WHENS.map(function (o) { return o.label; }), ['Every day', 'Weekdays', 'Weekends'])
   .concat(config.DATE_FORMATS, config.API_TYPES, config.SCHEMES, config.HANDS, config.RINGS)
   .filter(function (t) { return t && ['Ultra', '°C km', '°F mi'].indexOf(t) < 0; });  // names, units
 var missing = english.filter(function (t) { return !(t in i18n.PAGE.fr); });
@@ -908,6 +948,117 @@ assert.deepStrictEqual([sent.FACES[0].settings.SCHEME, sent.FACES[0].settings.SL
 assert.ok(/data-face-load="0" aria-pressed="true"/.test(els.faces.innerHTML), 'on, as this watch shows it');
 console.log('ok saved faces');
 
+// The schedule on the page: off until turned on, and it needs a saved face
+ctx = load({ settings: {}, platform: 'emery' });
+assert.ok(els.sched.disabled === true && els['sched-body'].hidden === true && els['sched-hint'].textContent === 'Add a face first', 'no faces: no schedule');
+ctx = load({ settings: { FACES: [{ name: 'Work', settings: { RING: 1 } }, { name: 'Night', settings: { RING: 2 } }, { name: 'Rain', settings: { RING: 3 } }] }, platform: 'emery' });
+tap({}, 'sched');
+assert.ok(els.sched.attrs['aria-checked'] === 'true' && els['sched-body'].hidden === false && els['sched-warn'].hidden === false, 'on: its rules, and a word on the face not saved');
+var asked = 0, href = ctx.location.href;
+document.getElementById('sched-face').reportValidity = function () { asked++; };
+tap({}, 'save');
+assert.ok(asked === 1 && ctx.location.href === href, 'no standard face: not saved');
+ctx = load({ settings: { FACES: [{ name: 'Work', settings: { RING: 1 } }, { name: 'Night', settings: { RING: 2 } }, { name: 'Rain', settings: { RING: 3 } }],
+  SCHEDULE: { on: 1, face: 1, rules: [{ face: 0, days: 62, from: 480, to: 1020 }, { face: 2, days: 127, when: 'rain' }] } }, platform: 'emery' });
+assert.strictEqual(els['faces-sum'].textContent, '3 of 8 \u00B7 Schedule on \u00B7 Work, Night, Rain');
+tap({}, 'rule-add');
+assert.ok(els.rules.innerHTML.indexOf('<span>Work<small>Weekdays \u00B7 08:00\u201317:00</small>') > 0 && els.rules.innerHTML.indexOf('<span>Rain<small>Every day \u00B7 All day \u00B7 Raining</small>') > 0, 'rules in words');
+tap({ rule: '2', day: '1' });
+tap({ rule: '2', day: '2' });
+assert.ok(els.rules.innerHTML.indexOf('<small>TUE, WED, THU, FRI, SAT \u00B7') > 0, 'single days');
+tap({ ruleUp: '2' });
+sent = result();
+assert.deepStrictEqual(sent.SCHEDULE.rules.map(function (r) { return [r.face, r.days, r.from, r.to, r.when]; }), [[0, 62, 480, 1020, ''], [0, 124, 480, 1080, ''], [2, 127, 0, 0, 'rain']]);
+assert.deepStrictEqual(config.withDefaults(sent).SCHEDULE, sent.SCHEDULE, 'the same after a round trip');
+// A face deleted takes its rules along; the others keep theirs under their new number
+del = tap({ faceRemove: '0' });
+assert.strictEqual(del.textContent, 'Tap again to delete it and its rules');
+clicks[0]({ target: { closest: function () { return del; } } });
+sent = result();
+assert.deepStrictEqual([sent.SCHEDULE.face, sent.SCHEDULE.rules], [0, [{ face: 1, days: 127, from: 0, to: 0, when: 'rain' }]]);
+// The standard one deleted: another is to be picked; the last one: the schedule is off
+[0, 0].forEach(function () {
+  del = tap({ faceRemove: '0' });
+  assert.ok(els.sched.attrs['aria-checked'] === 'true');
+  clicks[0]({ target: { closest: function () { return del; } } });
+});
+assert.deepStrictEqual(result().SCHEDULE, { on: 0, face: -1, rules: [] });
+// What comes in broken goes out whole
+assert.deepStrictEqual(config.withDefaults({ FACES: [{}], SCHEDULE: { on: true, face: 4, rules: [null, { face: 1 }, { face: 0, days: 999, from: -5, to: 9999, when: 'x' }] } }).SCHEDULE,
+  { on: 1, face: -1, rules: [{ face: 0, days: 999 & 127, from: 0, to: 1439, when: '' }] });
+assert.ok(!('SCHEDULE' in config.toMessage(config.withDefaults())), 'the watch is not sent it');
+
+// The phone's part, index.js whole, on a stub phone: a store, a watch that takes messages, a clock
+(function () {
+  var realDate = Date, realTimeout = setTimeout, realInterval = setInterval, realLog = console.log;
+  console.log = function () {};
+  var store = {}, on = {}, got = [], timer = null, reachable = true, now = 0;
+  function at(day, h, m) { now = new realDate(2026, 5, day, h, m || 0).getTime(); }  // June 2026: the 1st is a Monday
+  global.Date = class extends realDate { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } };
+  global.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
+  global.setTimeout = function (f, ms) { if (ms > 1000) { timer = f; } else { f(); } };
+  global.clearTimeout = function () { timer = null; };
+  global.setInterval = function () {};
+  global.Pebble = {
+    addEventListener: function (type, fn) { on[type] = fn; },
+    getActiveWatchInfo: function () { return { platform: 'emery' }; },
+    sendAppMessage: function (m, ok, fail) { if (reachable) { got.push(m); ok(); } else { fail('away'); } }
+  };
+  Object.defineProperty(global, 'navigator', { configurable: true, value: { geolocation: { getCurrentPosition: function () {} } } });
+  ['index', 'schedule', 'send', 'weather', 'api', 'plugin'].forEach(function (f) { delete require.cache[require.resolve('../src/pkjs/' + f)]; });
+  require('../src/pkjs/index');
+  // The rings the watch was sent since the last look
+  function rings() { return got.splice(0).filter(function (m) { return 'RING' in m; }).map(function (m) { return m.RING; }).join(); }
+  function tick(day, h, m) { at(day, h, m); timer(); return rings(); }
+  function save(s) { on.webviewclosed({ response: encodeURIComponent(JSON.stringify(s)) }); return rings(); }
+  var plain = { SLOT_TL: 1, SLOT_TR: 3, SLOT_BL: 0, SLOT_BR: 0, CENTER_T: 14, CENTER_L: 0, CENTER_R: 0, CENTER_B: 0 };  // no weather
+  function ring(n) { return { name: 'R' + n, settings: Object.assign({}, plain, { RING: n }) }; }
+  // 1 standard; 2 weekdays 9 to 17; 3 from Friday 22:00 to 6:00; 4 in quiet time; 5 when it rains
+  var s = Object.assign({}, plain, { RING: 9, UNITS: 1, FACES: [1, 2, 3, 4, 5].map(ring), SCHEDULE: { on: 0, face: 0, rules: [
+    { face: 3, days: 127, from: 0, to: 0, when: 'quiet' }, { face: 1, days: 62, from: 540, to: 1020, when: '' },
+    { face: 2, days: 32, from: 1320, to: 360, when: '' }] } });
+  at(1, 8);
+  on.ready();
+  assert.ok(rings() === '' && timer === null, 'nothing saved: nothing sent, no timer');
+  assert.ok(save(s) === '9' && timer === null, 'schedule off: what was saved');
+  s.SCHEDULE.on = 1;
+  assert.strictEqual(save(s), '1', 'turned on: the standard face, at once');
+  assert.ok(JSON.parse(store[config.SETTINGS_KEY]).RING === 1 && JSON.parse(store[config.SETTINGS_KEY]).UNITS === 1, 'kept as loaded, units and all');
+  assert.deepStrictEqual([tick(1, 8, 59), tick(1, 9), tick(1, 9, 1), tick(1, 16, 59), tick(1, 17)], ['', '2', '', '', '1'], 'a range: its end is not in it');
+  // One picked by hand stays until the schedule wants another
+  s.RING = 8;
+  assert.deepStrictEqual([save(s), tick(1, 18), tick(2, 8, 59), tick(2, 9)], ['8', '', '', '2']);
+  // Past midnight, by the day it starts on
+  assert.deepStrictEqual([tick(4, 23), tick(5, 22), tick(6, 5, 59), tick(6, 6), tick(6, 22), tick(7, 2)], ['1', '3', '', '1', '', '']);
+  // Out of reach: tried again each minute, the face due by then
+  reachable = false;
+  assert.deepStrictEqual([tick(8, 9), tick(8, 9, 1)], ['', '']);
+  reachable = true;
+  assert.deepStrictEqual([tick(8, 9, 2), tick(8, 9, 3)], ['2', '']);
+  // Quiet time, as the watch tells; the first rule wins
+  on.appmessage({ payload: { ASLEEP: 0, WATCH_STATE: 1 } });
+  assert.strictEqual(rings(), '4');
+  on.appmessage({ payload: { ASLEEP: 0, WATCH_STATE: 2 } });
+  assert.strictEqual(rings(), '2', 'on the charger is another matter');
+  on.ready();
+  assert.ok(got.some(function (m) { return m.WATCH_STATE === 0; }) && rings() === '', 'started again: asks the watch, sends no face twice');
+  // The weather: asked for though no complication shows it; stale rain is none
+  var forecasts = 0, code = 61;
+  Object.defineProperty(global, 'navigator', { configurable: true, value: { geolocation: { getCurrentPosition: function (ok) { ok({ coords: { latitude: 1, longitude: 2 } }); } } } });
+  global.XMLHttpRequest = function () {
+    this.open = function () {};
+    this.send = function () { forecasts++; this.status = 200; this.responseText = JSON.stringify({ current: { weather_code: code, is_day: 1 },
+      daily: { temperature_2m_min: [1], temperature_2m_max: [2], precipitation_probability_max: [3], sunrise: ['2026-06-08T06:00'], sunset: ['2026-06-08T21:00'] } }); this.onload(); };
+  };
+  s.SCHEDULE.rules = [{ face: 4, days: 127, from: 0, to: 0, when: 'rain' }, { face: 2, days: 127, from: 0, to: 0, when: 'night' }];
+  assert.ok(save(s) === '1' && forecasts === 1, 'not known yet: the standard face, and the weather fetched');
+  assert.strictEqual(tick(8, 10), '5', 'rain');
+  code = 0;
+  assert.deepStrictEqual([tick(8, 16, 1), tick(8, 21), tick(9, 5, 59), tick(9, 6)], ['1', '3', '', '1'], 'none after 6 hours without news, then dark and light');
+  global.Date = realDate; global.setTimeout = realTimeout; global.setInterval = realInterval; console.log = realLog;
+})();
+console.log('ok schedule');
+
 // getWeather asks only what the face shows: nothing at all without a weather complication, the AQI only for its own
 function fetched(settings) {
   var urls = [];
@@ -930,6 +1081,7 @@ var NO_WEATHER = { SLOT_TL: 1, SLOT_TR: 3, SLOT_BL: 6, SLOT_BR: 8, CENTER_T: 14,
 assert.strictEqual(fetched(NO_WEATHER), '', 'no weather complication: no position, no request');
 assert.strictEqual(fetched(Object.assign({}, NO_WEATHER, { SLOT_TL: 2 })), 'position api.open-meteo.com', 'temperature: the forecast alone');
 assert.strictEqual(fetched(Object.assign({}, NO_WEATHER, { CENTER_T: 44 })), 'position api.open-meteo.com', 'pressure: the forecast');
+assert.strictEqual(fetched(Object.assign({}, NO_WEATHER, { CENTER_T: 67 })), 'position api.open-meteo.com', 'snowfall: the forecast');
 assert.strictEqual(fetched(Object.assign({}, NO_WEATHER, { CENTER_T: 27, CENTER_L: 36 })), 'position api.open-meteo.com air-quality-api.open-meteo.com api.bigdatacloud.net', 'AQI and location: theirs too');
 assert.strictEqual(fetched(Object.assign({}, NO_WEATHER, { CENTER_T: 27, CENTER_L: 36, WEATHER_PLACE: PICKED })), 'api.open-meteo.com air-quality-api.open-meteo.com', 'picked place: no position, no reverse geocoding');
 console.log('ok weather');

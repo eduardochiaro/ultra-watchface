@@ -44,6 +44,7 @@ Customizations to consider. Tick one off when it ships, and add it to [CHANGELOG
   - Pebble 2 and 2 Duo: the app's name instead, color icons may not read in black and white.
   - The name alone is a smaller first step: Plugins complications already show text, so it should only need the permission.
 - [x] Pressure (2.0.0)
+- [x] Snowfall today (3.5.0)
 
 ## Color and themes
 

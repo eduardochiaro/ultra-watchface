@@ -149,7 +149,7 @@ static uint32_t s_stamp;
 // phone asked to slow weather and the API complications down to match.
 static bool s_asleep;
 static time_t s_active_at;   // health's last sign of life
-static bool s_phone_behind;  // the phone has not heard of s_asleep yet
+static bool s_phone_behind;  // the phone has not heard of s_asleep or s_told yet
 
 static void line(GContext *ctx, GPoint a, GPoint b, int width, GColor color) {
   graphics_context_set_stroke_color(ctx, theme(color));
@@ -967,11 +967,22 @@ static void subscribe_ticks(void);
 static void subscribe_shake(void);
 static void sweep_step(void *data);
 
+// What the phone's schedule of faces can go by: WATCH in src/pkjs/schedule.js.
+enum { WATCH_QUIET = 1, WATCH_CHARGING = 2, WATCH_LOW = 4 };
+static uint8_t s_told;  // as the phone last heard, or was to
+
+static uint8_t watch_state(void) {
+  BatteryChargeState b = battery_state_service_peek();
+  return (quiet_time_is_active() ? WATCH_QUIET : 0) | (b.is_plugged ? WATCH_CHARGING : b.charge_percent <= LOW_BATTERY ? WATCH_LOW : 0);
+}
+
 static void tell_phone(void) {
   DictionaryIterator *out;
+  s_told = watch_state();
   s_phone_behind = app_message_outbox_begin(&out) != APP_MSG_OK;
   if (!s_phone_behind) {
     dict_write_uint8(out, MESSAGE_KEY_ASLEEP, s_asleep);
+    dict_write_uint8(out, MESSAGE_KEY_WATCH_STATE, s_told);
     s_phone_behind = app_message_outbox_send() != APP_MSG_OK;
   }
 }
@@ -1062,7 +1073,7 @@ static void tick_handler(struct tm *t, TimeUnits changed) {
     }
 #endif
     set_asleep(saver_idle());
-    if (s_phone_behind) {
+    if (s_phone_behind || watch_state() != s_told) {
       tell_phone();
     }
     if (seconds_wanted() != s_seconds) {
@@ -1209,6 +1220,10 @@ _Static_assert(MESSAGE_KEY_CENTER_B == MESSAGE_KEY_SLOT_TL + PLACES - 1 && MESSA
                MESSAGE_KEY_ZONE_B == MESSAGE_KEY_ZONE_TL + PLACES - 1, "a place's keys are not in a row");
 
 static void inbox_received(DictionaryIterator *iter, void *context) {
+  if (dict_find(iter, MESSAGE_KEY_WATCH_STATE)) {  // the phone asks
+    tell_phone();
+    return;
+  }
   bool changed = true;  // settings: always drawn again
   if (!weather_handle_message(iter, &changed) && !api_handle_message(iter, &changed)) {
     Settings *g = &g_settings;

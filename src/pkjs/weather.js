@@ -4,11 +4,12 @@
 var config = require('./config');
 var savedSettings = config.savedSettings;
 var send = require('./send');
-var WEATHER_KEY = 'ultra-weather';  // last message sent, for the settings preview
+var WEATHER_KEY = 'ultra-weather';  // last message sent, for the settings preview and the schedule
+var TIME_KEY = 'ultra-weather-at';  // when it was fetched, the same as before or not
 // ComplicationId in src/c/complications/complications.h
 var LOCATION_ID = 36, AQI_IDS = [7, 27];
-// Everything the weather message feeds: temperature (and feels like), rain (today's, hourly), AQI, elevation, UV, conditions, humidity, sun, wind, pressure, the place.
-var WEATHER_IDS = [2, 4, 7, 10, 11, 12, 13, 23, 25, 27, 28, 39, 40, 44, 46, 47, LOCATION_ID];
+// Everything the weather message feeds: temperature (and feels like), rain (today's, hourly), AQI, elevation, UV, conditions, humidity, sun, wind, pressure, snowfall, the place.
+var WEATHER_IDS = [2, 4, 7, 10, 11, 12, 13, 23, 25, 27, 28, 39, 40, 44, 46, 47, 67, 68, 69, LOCATION_ID];
 
 // Is one of these complications in a corner or a subdial?
 function shown(ids) {
@@ -16,13 +17,19 @@ function shown(ids) {
   return config.PLACES.some(function(p) { return ids.indexOf(s[p.key]) >= 0; });
 }
 
+// Does a rule of the schedule wait for the weather or the sun?
+function scheduled() {
+  var s = savedSettings().SCHEDULE;
+  return !!s.on && s.rules.some(function(r) { return ['rain', 'snow', 'day', 'night'].indexOf(r.when) >= 0; });
+}
+
 function buildUrl(lat, lon, imperial) {
   return 'https://api.open-meteo.com/v1/forecast?latitude=' + lat +
     '&longitude=' + lon +
     '&current=temperature_2m,apparent_temperature,relative_humidity_2m,uv_index,weather_code,is_day,wind_speed_10m,wind_direction_10m,pressure_msl' +
-    '&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,sunrise,sunset' +
-    // RAIN_HOURS in src/c/weather.h: the hour before this one, it and 7 more
-    '&hourly=precipitation_probability&past_hours=1&forecast_hours=8' +
+    '&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max,snowfall_sum,sunrise,sunset' +
+    // 24 hours either way hold all of today, for the snow so far; the rain takes RAIN_HOURS of them
+    '&hourly=precipitation_probability,snowfall&past_hours=24&forecast_hours=24' +
     '&forecast_days=1&timezone=auto' +
     (imperial ? '&temperature_unit=fahrenheit' : '');
 }
@@ -93,15 +100,29 @@ function minutes(iso) {
   return m ? m[1] * 60 + +m[2] : 0;
 }
 
+// How much of today's snowfall, `total` cm, has come down so far, cm; 0 for none
+// or unknown. An hour's snow is what fell in the hour up to it.
+// ponytail: as of the last whole hour and the last fetch; send the hours if the gauge has to move between fetches
+function snowFallen(h, now, total) {
+  var fallen = (h.snowfall || []).reduce(function(sum, cm, i) {
+    return h.time[i].slice(0, 10) === now.slice(0, 10) && h.time[i] <= now ? sum + (cm || 0) : sum;
+  }, 0);
+  return Math.min(fallen, total || 0);
+}
+
+var RAIN_HOURS = 9;  // src/c/weather.h: the hour before this one, it and 7 more
+
 // aqi: Open-Meteo air-quality response, or null. -1 = unknown.
 function buildMessage(data, aqi) {
   var d = data.daily, h = data.hourly || {};
   var a = aqi && aqi.current && aqi.current.us_aqi;
-  var first = h.time && Date.parse(h.time[0] + 'Z');  // local to the place: utc_offset_seconds off UTC
+  var now = data.current.time || '', snow = d.snowfall_sum && d.snowfall_sum[0];
+  var at = h.time ? Math.max(0, h.time.indexOf(now.slice(0, 13) + ':00') - 1) : 0;  // the hour before this one
+  var first = h.time && Date.parse(h.time[at] + 'Z');  // local to the place: utc_offset_seconds off UTC
   return {
     // ponytail: one offset for all hours; a DST change inside them is an hour off until the next fetch
     RAIN_START: first ? Math.round((first / 1000 - (data.utc_offset_seconds || 0)) / 3600) : 0,  // hours since the epoch
-    RAIN_HOURS: (h.precipitation_probability || []).map(function(p) { return Math.round(p || 0); }),
+    RAIN_HOURS: (h.precipitation_probability || []).slice(at, at + RAIN_HOURS).map(function(p) { return Math.round(p || 0); }),
     TEMP: Math.round(data.current.temperature_2m),
     FEELS: Math.round(typeof data.current.apparent_temperature === 'number' ? data.current.apparent_temperature : data.current.temperature_2m),
     TEMP_MIN: Math.round(d.temperature_2m_min[0]),
@@ -116,7 +137,9 @@ function buildMessage(data, aqi) {
     SUNSET: minutes(d.sunset && d.sunset[0]),
     WIND: typeof data.current.wind_speed_10m === 'number' ? Math.round(data.current.wind_speed_10m) : -1,  // km/h either way
     WIND_DIR: Math.round(data.current.wind_direction_10m || 0) % 360,
-    PRESSURE: typeof data.current.pressure_msl === 'number' ? Math.round(data.current.pressure_msl) : -1  // hPa either way
+    PRESSURE: typeof data.current.pressure_msl === 'number' ? Math.round(data.current.pressure_msl) : -1,  // hPa either way
+    SNOW: typeof snow === 'number' ? Math.round(snow * 10) : -1,  // cm either way, sent as mm
+    SNOW_FALLEN: Math.round(snowFallen(h, now, snow) * 10)
   };
 }
 
@@ -137,8 +160,8 @@ function fetchJson(url, ok, fail) {
 // isn't woken over Bluetooth (and doesn't rewrite flash) for nothing. Only
 // the timer passes it: a fresh start may have lost the watch's copy.
 function getWeather(skipSame) {
-  // A face with no weather on it: no position asked, nothing fetched.
-  if (!shown(WEATHER_IDS)) { return; }
+  // A face with no weather on it, and no schedule by it: no position asked, nothing fetched.
+  if (!shown(WEATHER_IDS) && !scheduled()) { return; }
   var settings = savedSettings(), imperial = settings.UNITS === 1;
   // A place picked in Settings: the phone's position is not asked.
   var picked = settings.WEATHER_PLACE;
@@ -183,6 +206,7 @@ function getWeather(skipSame) {
       msg.LOCATION = where.LOCATION;
       msg.LOCATION_CODE = where.LOCATION_CODE;
     }
+    localStorage.setItem(TIME_KEY, String(Date.now()));
     msg.imperial = imperial;
     var json = JSON.stringify(msg);
     if (skipSame === true && json === localStorage.getItem(WEATHER_KEY)) { return; }
@@ -202,3 +226,4 @@ module.exports.buildMessage = buildMessage;
 module.exports.place = place;
 module.exports.fetchJson = fetchJson;
 module.exports.WEATHER_KEY = WEATHER_KEY;
+module.exports.TIME_KEY = TIME_KEY;

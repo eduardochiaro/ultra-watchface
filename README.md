@@ -4,14 +4,14 @@ An analog watchface for Pebble with eight complications you choose yourself. Fou
 
 Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Time, Time Round, Pebble 2 and Pebble 2 Duo with the four subdials, the dial filling the screen.
 
-- **Eight slots, your pick.** Steps, distance, calories, active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, a value from any JSON API, or a reading from any plugin in the Pebble app (the next calendar event, the phone's battery and more).
+- **Eight slots, your pick.** Steps, distance, calories, active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), today's snowfall (as an amount, a bar or a gauge), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, a value from any JSON API, or a reading from any plugin in the Pebble app (the next calendar event, the phone's battery and more).
 - **Joined corners.** Let one corner's bar run on into its neighbor: one long gauge across the top or bottom, or, on the Round 2, up a side or all the way round.
 - **Five color schemes.** Black, White, two monochromes, or Accent: any background and accent from the watch's 64 colors.
 - **Twelve rings.** Standard, Classic, Minimal, Sport, Chronograph, Roman, Tachymeter, Compass, Dive, Railroad, 24-hour or Markers, the banded ones in a color you pick.
 - **Seven hands.** Line, Bar, Outline, Pencil, Pointer, Sword or Dauphine hands, one style for both or one each, each in its own color. Or none, with the time in a complication.
 - **Six languages.** English, French, German, Dutch, Italian or Spanish, on the face and the settings page. Accented letters too: "Zürich", "São Paulo".
 - **Live preview.** The settings page draws your watch's face as you change it.
-- **Saved faces.** Keep up to 8 and switch between them in the settings.
+- **Saved faces.** Keep up to 8 and switch between them in the settings, or by a schedule: by day, by time, when it rains, in Quiet Time.
 - **No account, no API key.** Weather and air quality come from [Open-Meteo](https://open-meteo.com), refreshed every 30 minutes, or as often as you set. The Location complication names your city with [BigDataCloud](https://www.bigdatacloud.com), asked only while it is on the face.
 
 ## Screenshots
@@ -70,6 +70,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 | Setting | What it does |
 | --- | --- |
 | Saved faces | Up to 8 faces, each with a preview and a name. **Add current face** keeps the one you have now; tap a face to load it, then **Save** to send it to the watch. Added, renamed and deleted faces are kept once you Save too. A face keeps its complications, colors, ring, hands and seconds hand options; units, language, week start, weather, step goal, battery saver, and the custom and plugin complications themselves are shared by all of them. They stay on the phone. |
+| Schedule | Under Saved faces, off by default. Changes the face by itself. Pick a **standard face** first, shown when no rule applies, then add up to 10 rules: a saved face, the days, all day or a time range (22:00 to 06:00 runs past midnight), and optionally only while it's raining, snowing, daylight, after dark, Quiet Time is on, the watch is on the charger, or its battery is low (20% or less). The first rule that applies wins, from the top. A face you load yourself stays until the schedule next changes faces. Deleting a saved face deletes its rules. The phone makes the change, so it needs the watch in reach and the Pebble app running, else it comes late; rain and snow are as old as the last weather refresh. |
 | Corners | The four arc gauges outside the dial: top left, top right, bottom left, bottom right. Time 2 and Round 2 only. |
 | Join corners | One complication across two corners, its bar running on through the gap. Time 2: the top pair and the bottom pair. Round 2: any neighbors, up to all four as one closed ring, its labels at 6 o'clock. The run shows the complication picked in its left corner (the bottom one for a side). |
 | Center | The four subdials inside the dial: top, left, right, bottom. |
@@ -140,9 +141,10 @@ The Pebble app sends a reading when it changes; nothing is polled. Without plugi
 
 ### Good to know
 - When you install Ultra, the new Pebble app asks for the weather and city search services, your location and health. The rest is optional, and you can allow it then or when Ultra first uses it: the air quality and place-name services, and your calendar. The settings page's font is optional too, but is only asked about then; without it the page uses the phone's own font. A custom complication's site is asked about the first time it is fetched; until you allow it, it shows `--`.
-- Weather, rain, humidity, wind, air quality, UV, pressure, elevation, location and sunrise/sunset need location access for the Pebble app and a connection to your phone.
+- Weather, rain, snowfall, humidity, wind, air quality, UV, pressure, elevation, location and sunrise/sunset need location access for the Pebble app and a connection to your phone.
 - Calories come as a total (active and resting, so it grows even with no steps) or active only.
 - **Week** shows the week as seven sections from the day it starts on, lit up to today, with the weekday and the day. **Progress** is a bar of how much of the year, month, week (from the day it starts on) or day is gone.
+- **Snowfall today** is the forecast for the whole day, midnight to midnight, in cm or inches: what has fallen and what is still to come. **Bar** shows that total and fills with how much of it has fallen so far; **Gauge** runs from 0 to that total and marks and shows what has fallen. Both go by the forecast, as of the last weather refresh, and are empty on a day with no snow.
 - **Pressure** is at sea level. A subdial shows it on a barometer's scale from 970 to 1050 hPa (28.6 to 31.0 inHg).
 - Each Time zone complication has its own zone, picked by abbreviation (PST, CET, IST). An abbreviation is a fixed offset: switch PST to PDT yourself when daylight saving starts or ends.
 - The moon is drawn as seen from the northern hemisphere, from the mean lunar cycle: up to half a day off.

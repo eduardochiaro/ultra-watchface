@@ -125,15 +125,18 @@
 	.api summary::after { content: attr(data-edit); font-size: 13px; color: var(--soft); }
 	.api[open] summary::after { content: ""; }
 	.api .body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-	.api button[data-api-save], .api button[data-plugin-save] { border: 0; background: var(--accent); color: #141414; }
+	.api button[data-api-save], .api button[data-plugin-save], .api button[data-rule-save] { border: 0; background: var(--accent); color: #141414; }
 	.api label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: var(--soft); }
 	.api input { width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ground); font-weight: 700; }
 	.row.place { display: block; }
 	.place input { width: 100%; min-height: 40px; margin-top: 10px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ground); font-weight: 700; }
 	.place button { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ground); text-align: left; font-weight: 700; }
 	.place small { margin-top: 6px; }
+	/* iOS gives a native time field its own width and centers its text; with no appearance it fits like the others */
+	.api input[type="time"] { display: flex; align-items: center; -webkit-appearance: none; appearance: none; }
+	.api input::-webkit-date-and-time-value { text-align: left; }
 	.api input:invalid { box-shadow: inset 0 0 0 2px #c0392b; }
-	.api button, #api-add, #plugin-add, #face-add { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
+	.api button, #api-add, #plugin-add, #face-add, #rule-add { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
 	.api .palette button { min-height: 0; border: 0; border-radius: 0; }
 	.api [data-color] > button[data-argb="0"] { width: 100%; }
 	.tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -149,7 +152,17 @@
 	.saved .delete { min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; }
 	.saved .delete[data-sure] { border-color: #c0392b; background: #c0392b; color: #fff; }
 	.drop { outline: 2px solid var(--accent); outline-offset: 2px; }
-	#api-add, #plugin-add, #face-add { width: 100%; }
+	#api-add, #plugin-add, #face-add, #rule-add { width: 100%; }
+	/* The schedule: a card per rule, its days as seven buttons */
+	#sched-body { margin-top: 12px; }
+	.switch:disabled { opacity: .4; }
+	.api summary small { display: block; font-weight: 400; font-size: 13px; color: var(--soft); }
+	.api summary > span { min-width: 0; padding: 8px 12px 8px 0; }
+	.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+	.api .days button { padding: 0; border-radius: 10px; font-size: 12px; color: var(--soft); }
+	.api .days button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #141414; }
+	.api .tags button { min-height: 44px; flex: 1; font-size: 13px; }
+	.warn { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -266,6 +279,32 @@
 		<p class="soft" style="margin: 0 0 12px">A face keeps its complications, colors, ring, hands and seconds. Units, language, weather, step goal and battery saver stay as they are.</p>
 		<div class="grid" id="faces"></div>
 		<button type="button" id="face-add">Add current face</button>
+	</div>
+	<div>
+		<h2>Schedule</h2>
+		<div class="card">
+			<div class="row">
+				<div>
+					<b id="sched-label">Change faces by schedule</b>
+					<small id="sched-hint"></small>
+				</div>
+				<button type="button" class="switch" id="sched" role="switch" aria-labelledby="sched-label"><i></i></button>
+			</div>
+			<div class="row" id="sched-row">
+				<div>
+					<label for="sched-face">Standard face</label>
+					<small>Shown when no rule applies</small>
+				</div>
+				<select id="sched-face" style="width: 50%" required></select>
+			</div>
+		</div>
+		<div id="sched-body">
+			<p class="soft warn" id="sched-warn" style="margin: 0 0 8px">The face you have now isn't saved. Add it above, or the schedule will replace it.</p>
+			<p class="soft" style="margin: 0 0 8px">The first rule that applies wins, from the top. A face you load yourself stays until the schedule next changes faces.</p>
+			<p class="soft" style="margin: 0 0 12px">The phone makes the change, so it can come late when the watch is out of reach or the Pebble app isn't running. Rain and snow follow the weather refresh.</p>
+			<div id="rules"></div>
+			<button type="button" id="rule-add">Add rule</button>
+		</div>
 	</div>
 </section>
 
@@ -451,13 +490,13 @@
 
 	// Last weather sent to the watch, else a sample. Health and battery live on
 	// the watch only, so the preview always samples them.
-	var SAMPLE = { TEMP: 21, FEELS: 23, TEMP_MIN: 19, TEMP_MAX: 24, RAIN: 30, AQI: 42, UV: 5, HUMIDITY: 62, CONDITION: 2, ELEVATION: 290, SUNRISE: 390, SUNSET: 1195, WIND: 14, WIND_DIR: 315, PRESSURE: 1016, LOCATION: "Seattle", LOCATION_CODE: "SEA",
+	var SAMPLE = { TEMP: 21, FEELS: 23, TEMP_MIN: 19, TEMP_MAX: 24, RAIN: 30, AQI: 42, UV: 5, HUMIDITY: 62, CONDITION: 2, ELEVATION: 290, SUNRISE: 390, SUNSET: 1195, WIND: 14, WIND_DIR: 315, PRESSURE: 1016, SNOW: 34, SNOW_FALLEN: 21, LOCATION: "Seattle", LOCATION_CODE: "SEA",
 		RAIN_START: Math.floor(Date.now() / 3600000) - 1, RAIN_HOURS: [10, 20, 40, 70, 90, 50, 20, 0, 0], imperial: false };
 	var weather = state.weather || SAMPLE;
 	// What the phone has not fetched yet, a complication just picked: the sample's,
 	// so the preview shows it drawn. Not the temperatures: they come in the saved unit.
 	Object.keys(SAMPLE).forEach(function (k) {
-		var unknown = weather[k] === undefined || (weather[k] === -1 && /^(AQI|UV|HUMIDITY|WIND|PRESSURE)$/.test(k));
+		var unknown = weather[k] === undefined || (weather[k] === -1 && /^(AQI|UV|HUMIDITY|WIND|PRESSURE|SNOW)$/.test(k));
 		if (unknown && k.indexOf("TEMP") !== 0 && k !== "FEELS") {
 			weather[k] = SAMPLE[k];
 		}
@@ -571,31 +610,12 @@
 	};
 	var g = GEO[state.platform] || GEO.emery;
 	function PX(v) { return Math.trunc(v * g.SCALE / 100); }  // PX() in ultra-watchface.c
-	// What the watch can't show: corners on lite, color on black and white. Hidden in the page, sent as none.
-	// A saved face goes through it when it's loaded, and stays whole in the list for another watch.
 	var RINGED = NO_RING_PLATFORMS.indexOf(state.platform) < 0;
 	// No alarm service in the SDK there: no next alarm (56).
 	var ALARMS = !GEO[state.platform] || ALARM_PLATFORMS.indexOf(state.platform) >= 0;
-	function fitWatch() {
-		if (g.lite) {
-			CORNERS.forEach(function (c) { settings[c.key] = 0; });
-		}
-		if (!RINGED) {
-			settings.SLOT_RING = 0;
-		}
-		if (!ALARMS) {
-			PLACES.forEach(function (c) {
-				if (settings[c.key] === 56) {
-					settings[c.key] = 0;
-				}
-			});
-		}
-		if (g.bw) {
-			settings.SCHEME = lightScheme(settings.SCHEME) ? 3 : 2;  // black on white, white on black
-			settings.HAND_COLOR = settings.MINUTE_COLOR = settings.SECOND_COLOR = settings.BAND_COLOR = settings.NIGHT_COLOR = 0;
-		}
-	}
-	fitWatch();
+	// What the watch can't show is hidden in the page. A saved face goes through this
+	// when it's loaded, and stays whole in the list for another watch.
+	fitWatch(settings, state.platform);
 	var C = { black: "#000000", white: "#FFFFFF", dg: "#555555", lg: "#AAAAAA", track: "#000055", green: "#00FF00",
 		accent: "#FFAA00", picton: "#55AAFF", red: "#FF0000", celeste: "#AAFFFF", melon: "#FFAAAA",
 		candy: "#AA0000", rose: "#550000", cyan: "#00FFFF",
@@ -616,7 +636,6 @@
 		}
 		return css(v.map(function (c) { return Math.min(3, c + 1); }));
 	}
-	function isLight(argb) { return light(chans(argb)); }
 
 	// theme_light() / theme() in draw.c
 	function lightScheme(scheme) { return scheme === SCHEME_ACCENT ? isLight(settings.BG_COLOR) : !!(scheme & 1); }
@@ -800,6 +819,18 @@
 		return v === undefined || v < 0 ? -1 : settings.UNITS === 1 ? Math.trunc(v * 1000 / 1609) : v;
 	}
 	function windFrom() { return W.points[Math.trunc((weather.WIND_DIR * 2 + 45) / 90) % 8]; }
+	// snow_text() in snow.c: mm to cm or inches, a decimal under 10
+	var SNOW = weather.SNOW === undefined ? -1 : weather.SNOW;
+	function snow(v) {
+		if (settings.UNITS === 1) {
+			v = Math.trunc((v * 100 + 127) / 254);
+		}
+		return SNOW < 0 ? "--" : v >= 100 || v % 10 === 0 ? String(Math.trunc((v + 5) / 10)) : Math.trunc(v / 10) + "." + v % 10;
+	}
+	function snowUnit() { return settings.UNITS === 1 ? "in" : "cm"; }
+	function snowLabel(v) { return snow(v) + (SNOW < 0 ? "" : snowUnit()); }
+	// SHADES, snow_pct(): 0 to the day's total, no snow today a bare track
+	var SNOW_COLS = ["#AAFFFF", "#55AAFF", "#0055FF"], SNOW_PCT = SNOW > 0 ? Math.max(0, Math.min(100, Math.trunc(weather.SNOW_FALLEN * 100 / SNOW))) : -1;
 	function elevation() {
 		var m = weather.ELEVATION === undefined ? 0 : weather.ELEVATION;
 		return String(settings.UNITS === 1 ? Math.trunc(m * 3281 / 1000) : m);
@@ -1331,6 +1362,15 @@
 			}
 			if (id === 25) {
 				iconText(s, "wind", wind() >= 0 ? wind() + (settings.UNITS === 1 ? "mph" : "km/h") + " " + windFrom() : "--", C.picton);
+			}
+			if (id === 67) {
+				iconText(s, "snow", snowLabel(SNOW), C.celeste);
+			}
+			if (id === 68) {
+				bar(s, SNOW_PCT, C.picton, snowLabel(SNOW), "snow");
+			}
+			if (id === 69) {
+				rangeGauge(s, SNOW_PCT, "0", snow(SNOW), snowLabel(weather.SNOW_FALLEN), SNOW_COLS);
 			}
 			if (id === 10) {
 				iconText(s, "arrow", elevation() + (settings.UNITS === 1 ? "ft" : "m"), C.red);
@@ -1912,6 +1952,21 @@
 				text(wind() >= 0 ? String(wind()) : "--", [c[0], c[1] + 1], ST + 3, C.white, 0);
 				text(settings.UNITS === 1 ? "mph" : "km/h", [c[0], c[1] + SL + 2], SS + 1, C.white, 0);
 			},
+			// center_snow_draw: the snow cloud, the amount big under it, the unit below
+			67: function (c) {
+				icon("snow", [c[0], c[1] - g.SUB_R + 3], 10, C.celeste);
+				fit(snow(SNOW), [c[0], c[1] + 2], ST + 2, 2 * g.SUB_R - 4, C.white);
+				text(snowUnit(), [c[0], c[1] + SL + 2], SS + 1, C.white, 0);
+			},
+			// center_snow_bar_draw: how much of the day's has fallen around the ring, laid out like the distance
+			68: function (c) {
+				gauge(c, SNOW_PCT, C.picton);
+				text(snowUnit().toUpperCase(), [c[0], c[1] - 7], SS - 1, C.white, 0);
+				fit(snow(SNOW), [c[0], c[1] + 2], ST + 1, INNER, C.white);
+				icon("snow", [c[0], c[1] + SL + 3], 8, C.picton);
+			},
+			// center_snow_gauge_draw: what has fallen so far, the unit above it but on the small screens
+			69: function (c) { subRange(c, SNOW_PCT, "0", snow(SNOW), snow(weather.SNOW_FALLEN), g.SUB_R < 16 ? null : snowUnit().toUpperCase(), SNOW_COLS); },
 			// center_week_draw: the week's days around the ring, lit up to today
 			37: function (c) {
 				sections(-120, 120, g.SUB_R, 3, false, now.getDate(), weekBands(now), c);
@@ -2083,21 +2138,96 @@
 	function wearing(f, fn) {
 		var mine = settings;
 		settings = Object.assign({}, mine, f.settings);
-		fitWatch();
+		fitWatch(settings, state.platform);
 		var out = fn();
 		settings = mine;
 		return out;
 	}
 	function faceName(i) { return settings.FACES[i].name.trim() || _("Face {0}", i + 1); }
+	// Is saved face `f` the one on, as this watch shows it?
+	function isOn(f) {
+		var mine = JSON.stringify(faceSettings(settings));
+		return wearing(f, function () { return JSON.stringify(faceSettings(settings)) === mine; });
+	}
 	function buildFaces() {
-		var now = new Date(), mine = JSON.stringify(faceSettings(settings));
+		var now = new Date();
 		$("faces").innerHTML = settings.FACES.map(function (f, i) {
-			var on = wearing(f, function () { return JSON.stringify(faceSettings(settings)) === mine; });
+			var on = isOn(f);
 			return '<div class="card saved"><button type="button" class="wear" data-face-load="' + i + '" aria-pressed="' + on + '" aria-label="' + esc(_("Load {0}", faceName(i))) +
 				'"><span class="screen' + (g.round ? " round" : "") + '">' + wearing(f, function () { return face(now); }) + "</span></button>" +
 				'<input type="text" data-face-name="' + i + '" value="' + esc(f.name) + '" maxlength="' + FACE_NAME_MAX + '" autocomplete="off" placeholder="' + esc(_("Face {0}", i + 1)) +
 				'" aria-label="' + esc(_("Name")) + '"><button type="button" class="delete" data-face-remove="' + i + '">' + _("Delete") + "</button></div>";
 		}).join("");
+		buildSchedule();
+	}
+
+	// The schedule, by the saved faces' names; config.js has what a rule is
+	var ruleOpen = [];  // which cards are open, by rule
+	function dayTime(min) { return clock(Math.floor(min / 60), min % 60); }
+	// getDay()s from the week's first day
+	function weekDays() { return [0, 1, 2, 3, 4, 5, 6].map(function (i) { return (1 + settings.WEEK_START + i) % 7; }); }
+	var DAY_SETS = [[127, "Every day"], [62, "Weekdays"], [65, "Weekends"]];
+	function dayLabel(days) {
+		var set = DAY_SETS.filter(function (s) { return s[0] === days; })[0];
+		return set ? _(set[1]) : weekDays().filter(function (d) { return days & (1 << d); }).map(function (d) { return W.days[d]; }).join(", ") || _("No days: never");
+	}
+	function ruleLabel(i) {
+		var r = settings.SCHEDULE.rules[i];
+		return "<span>" + esc(faceName(r.face)) + "<small>" + [dayLabel(r.days), r.from === r.to ? _("All day") : dayTime(r.from) + "\u2013" + dayTime(r.to)]
+			.concat(r.when ? _(whenOf(r.when).label) : []).join(" \u00B7 ") + "</small></span>";
+	}
+	function whenOf(v) { return WHENS.filter(function (w) { return w.value === v; })[0]; }
+	function faceOptions(picked) {
+		return settings.FACES.map(function (f, i) {
+			return '<option value="' + i + '"' + (i === picked ? " selected" : "") + ">" + esc(faceName(i)) + "</option>";
+		}).join("");
+	}
+	function buildSchedule() {
+		var s = settings.SCHEDULE;
+		$("sched-face").innerHTML = '<option value=""' + (s.face < 0 ? " selected" : "") + " disabled>" + _("Pick a face") + "</option>" + faceOptions(s.face);
+		$("rules").innerHTML = s.rules.map(function (r, i) {
+			function time(k, label) {
+				return "<label>" + label + '<input type="time" data-rule="' + i + '" data-rfield="' + k + '" value="' + dayTime(r[k]) + '" required></label>';
+			}
+			function select(k, label, options) {
+				return "<label>" + label + '<select data-rule="' + i + '" data-rfield="' + k + '">' + options + "</select></label>";
+			}
+			return '<details class="card api" data-rcard="' + i + '"' + (ruleOpen[i] ? " open" : "") + '><summary data-edit="' + _("Edit") + '">' + ruleLabel(i) + '</summary><div class="body">' +
+				select("face", _("Face"), faceOptions(r.face)) +
+				'<div class="tags">' + DAY_SETS.map(function (d) {
+					return '<button type="button" data-rule="' + i + '" data-days="' + d[0] + '">' + _(d[1]) + "</button>";
+				}).join("") + "</div>" +
+				'<div class="days">' + weekDays().map(function (d) {
+					return '<button type="button" data-rule="' + i + '" data-day="' + (1 << d) + '" aria-pressed="' + !!(r.days & (1 << d)) + '">' + W.days[d] + "</button>";
+				}).join("") + "</div>" +
+				select("span", _("Time"), '<option value="0">' + _("All day") + '</option><option value="1"' + (r.from !== r.to ? " selected" : "") + ">" + _("Between") + "</option>") +
+				(r.from === r.to ? "" : '<div class="grid">' + time("from", _("From")) + time("to", _("To")) + "</div>") +
+				select("when", _("Only while"), WHENS.map(function (w) {
+					return '<option value="' + w.value + '"' + (w.value === r.when ? " selected" : "") + ">" + _(w.label) + "</option>";
+				}).join("")) +
+				(i ? '<button type="button" data-rule-up="' + i + '">' + _("Move up") + "</button>" : "") +
+				'<div class="grid"><button type="button" data-rule-remove="' + i + '">' + _("Remove") + "</button>" +
+				'<button type="button" data-rule-save="' + i + '">' + _("Done") + "</button></div></div></details>";
+		}).join("");
+	}
+	// A rule's field, typed or picked
+	function editRule(el) {
+		var r = settings.SCHEDULE.rules[el.dataset.rule], k = el.dataset.rfield, v = el.value;
+		if (k === "from" || k === "to") {
+			if (!/^\d\d:\d\d/.test(v)) {
+				return;  // cleared, or half typed
+			}
+			r[k] = v.slice(0, 2) * 60 + +v.slice(3, 5);
+		} else if (k === "span") {
+			r.from = +v ? 480 : 0;
+			r.to = +v ? 1080 : 0;
+			buildSchedule();
+		} else {
+			r[k] = k === "face" ? +v : v;
+		}
+		if (k !== "span") {
+			el.closest("details").firstChild.innerHTML = ruleLabel(el.dataset.rule);
+		}
 	}
 
 	// A complication's name in the pickers; a kind goes by its family's
@@ -2156,8 +2286,14 @@
 		$("corners-sum").textContent = names(CORNERS.filter(function (c) { return owners().indexOf(c.key) >= 0; }));
 		$("center-sum").textContent = names(CENTERS);
 		$("faces-sum").textContent = settings.FACES.length ? _("{0} of {1}", settings.FACES.length, FACE_MAX) + " \u00B7 " +
-			settings.FACES.map(function (f, i) { return faceName(i); }).join(", ") : _("None yet");
+			(settings.SCHEDULE.on ? _("Schedule on") + " \u00B7 " : "") + settings.FACES.map(function (f, i) { return faceName(i); }).join(", ") : _("None yet");
 		$("face-add").hidden = settings.FACES.length >= FACE_MAX;
+		$("sched").setAttribute("aria-checked", !!settings.SCHEDULE.on);
+		$("sched").disabled = !settings.FACES.length;
+		$("sched-hint").textContent = settings.FACES.length ? _("By day, by time, or by what's going on") : _("Add a face first");
+		$("sched-row").hidden = $("sched-body").hidden = !settings.SCHEDULE.on;
+		$("sched-warn").hidden = !settings.SCHEDULE.on || settings.FACES.some(isOn);
+		$("rule-add").hidden = settings.SCHEDULE.rules.length >= RULE_MAX;
 		$("custom-sum").textContent = settings.APIS.length ? _("{0} of {1}", settings.APIS.length, API_MAX) + " · " +
 			settings.APIS.map(function (a, i) { return compLabel(API_ID + i); }).join(", ") : _("None yet");
 		$("plugins-sum").textContent = settings.PLUGINS.length ? _("{0} of {1}", settings.PLUGINS.length, PLUGIN_MAX) + " \u00B7 " +
@@ -2534,6 +2670,8 @@
 			settings.WEATHER_FREQ = +e.target.value;
 		} else if (e.target.id === "week-start") {
 			settings.WEEK_START = +e.target.value;
+		} else if (e.target.id === "sched-face") {
+			settings.SCHEDULE.face = +e.target.value;
 		} else if (e.target.dataset.count) {
 			settings[e.target.dataset.count] = e.target.value;
 		} else if (e.target.id === "lang") {
@@ -2559,6 +2697,11 @@
 	document.addEventListener("input", function (e) {
 		if (e.target.dataset.faceName) {
 			settings.FACES[e.target.dataset.faceName].name = e.target.value;
+			buildSchedule();  // it goes by their names
+			return edited();
+		}
+		if (e.target.dataset.rfield) {
+			editRule(e.target);
 			return edited();
 		}
 		var k = e.target.dataset.text, field = e.target.dataset.field, pfield = e.target.dataset.pfield;
@@ -2637,6 +2780,9 @@
 		}
 		if (e.target.dataset && e.target.dataset.pcard) {
 			pluginOpen[e.target.dataset.pcard] = e.target.open;
+		}
+		if (e.target.dataset && e.target.dataset.rcard) {
+			ruleOpen[e.target.dataset.rcard] = e.target.open;
 		}
 	}, true);
 	// A reading's tag: dragged, the field it lands in takes its pattern (mouse: the
@@ -2806,17 +2952,44 @@
 			buildFaces();
 		} else if (b.dataset.faceLoad) {
 			Object.assign(settings, settings.FACES[b.dataset.faceLoad].settings);
-			fitWatch();
+			fitWatch(settings, state.platform);
 			buildPickers();
 			buildFaces();
 		} else if (b.dataset.faceRemove) {
 			if (!b.dataset.sure) {  // a second tap deletes
 				b.dataset.sure = "1";
-				b.textContent = _("Tap again to delete");
+				var used = settings.SCHEDULE.rules.some(function (r) { return r.face === +b.dataset.faceRemove; });
+				b.textContent = used ? _("Tap again to delete it and its rules") : _("Tap again to delete");
 				return;
 			}
 			settings.FACES.splice(b.dataset.faceRemove, 1);
+			faceGone(settings.SCHEDULE, +b.dataset.faceRemove);
+			settings.SCHEDULE.on = settings.FACES.length ? settings.SCHEDULE.on : 0;
+			ruleOpen = [];
 			buildFaces();
+		} else if (b.id === "sched") {
+			settings.SCHEDULE.on = settings.SCHEDULE.on ? 0 : 1;
+		} else if (b.id === "rule-add") {
+			ruleOpen[settings.SCHEDULE.rules.length] = true;
+			settings.SCHEDULE.rules.push({ face: 0, days: 127, from: 480, to: 1080, when: "" });
+			buildSchedule();
+		} else if (b.dataset.ruleRemove) {
+			settings.SCHEDULE.rules.splice(b.dataset.ruleRemove, 1);
+			ruleOpen.splice(b.dataset.ruleRemove, 1);
+			buildSchedule();
+		} else if (b.dataset.ruleUp) {
+			[settings.SCHEDULE.rules, ruleOpen].forEach(function (list) {
+				var up = +b.dataset.ruleUp, moved = list[up];
+				list[up] = list[up - 1];
+				list[up - 1] = moved;
+			});
+			buildSchedule();
+		} else if (b.dataset.days) {
+			settings.SCHEDULE.rules[b.dataset.rule].days = +b.dataset.days;
+			buildSchedule();
+		} else if (b.dataset.day) {
+			settings.SCHEDULE.rules[b.dataset.rule].days ^= +b.dataset.day;
+			buildSchedule();
 		} else if (b.id === "api-add" || b.dataset.apiRemove) {
 			if (b.id === "api-add") {
 				apiOpen[settings.APIS.length] = true;
@@ -2846,7 +3019,7 @@
 			buildPlugins();
 			buildPickers();
 		}
-		else if (b.dataset.apiSave || b.dataset.pluginSave) {
+		else if (b.dataset.apiSave || b.dataset.pluginSave || b.dataset.ruleSave) {
 			// A card's Done folds it, once its fields are valid; the header's Save sends it.
 			var card = b.closest("details");
 			if ([].every.call(card.querySelectorAll("input"), function (i) { return i.reportValidity(); })) {
@@ -2855,6 +3028,11 @@
 			return;
 		}
 		else if (b.id === "save") {
+			if (settings.SCHEDULE.on && settings.SCHEDULE.face < 0) {  // it needs one to fall back to
+				show("faces");
+				$("sched-face").reportValidity();
+				return;
+			}
 			var payload = encodeURIComponent(JSON.stringify(settings));
 			location.href = returnTo ? (returnTo + payload) : ("pebblejs://close#" + payload);
 			return;

@@ -29,6 +29,9 @@ typedef struct {
   int16_t pressure;          // at sea level now, hPa (the watch converts), <= 0 = unknown
   // Appended: FEELS_UNKNOWN on older saves.
   int16_t feels;             // apparent temperature now
+  // Appended: 0 on older saves, in the old size's padding, until the phone sends the weather.
+  int16_t snow;              // today's snowfall, mm (the watch converts), -1 = unknown
+  int16_t snow_fallen;       // how much of it has come down so far, mm. Appended: 0 on older saves
 } Weather;
 
 #define FEELS_UNKNOWN INT16_MIN

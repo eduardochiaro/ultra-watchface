@@ -3,6 +3,7 @@
 ## 3.5.0
 
 - **Saved faces:** keep up to 8 faces in Settings, each with a small preview and a name, and tap one to bring it back. A face keeps its complications, colors, ring, hands and seconds; units, language, weather, step goal and battery saver are shared by all of them. They are kept on the phone.
+- **Schedule:** let the saved faces change by themselves. Pick a standard face, then add rules: which face, which days, what hours, and if you like only while it's raining, snowing, light or dark out, Quiet Time is on, the watch is charging or its battery is low. Off until you turn it on, under Saved faces.
 - **A new Standard ring:** 12, 3, 6 and 9 with a short line at every hour, and the larger center for the subdials. New installs start with it. The old default is now called **Classic**; if you have saved your settings, your ring stays as it was.
 - **Four more new rings:**
   - **Dive:** a diving bezel, a triangle at 12, a tick a minute up to 15, then 10 to 50, on a colored band.
@@ -11,6 +12,7 @@
   - **Markers:** no numerals, just dots, bars at 3, 6 and 9 and a triangle at 12.
 
   Dive, 24-hour and Markers leave the larger center for the subdials. Dive and 24-hour take a band color, the seconds color until then; 24-hour takes one for each half, day and night. All four work with the ring complication and with Rectangular.
+- **Snowfall today:** a new weather complication, the snow forecast for the whole day, in cm or inches. Pick **Amount**, **Bar** to see it fill with how much has fallen so far, or **Gauge** for a scale from 0 to the day's total with a dot at what has fallen.
 - **Pencil hands:** a new hand style, Line's shape but wider and only its border, so the dial shows through it.
 - **Mix the hands:** turn on **Different minute hand** in the Hands settings to pick one style for the hour hand and another for the minute hand. Either can be None.
 - **Dauphine hands on the Pebble 2 and 2 Duo:** now solid white. Their shaded half was drawn as dots and looked faint.

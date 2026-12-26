@@ -70,6 +70,9 @@ typedef enum {
   COMP_QUIET,     // quiet time on or off
   COMP_PLUGIN,    // first of PLUGIN_MAX plugin complications, drawn like the API ones (api.c)
   COMP_PLUGIN_LAST = COMP_PLUGIN + PLUGIN_MAX - 1,
+  COMP_SNOW,      // today's snowfall
+  COMP_SNOW_BAR,  // the same, a bar of how much of it has fallen
+  COMP_SNOW_GAUGE, // what has fallen so far, on a gauge up to the day's
   COMP_COUNT
 } ComplicationId;
 
@@ -140,6 +143,9 @@ void comp_month_draw(GContext *ctx, const Slot *s);
 void comp_day_draw(GContext *ctx, const Slot *s);
 void comp_week_progress_draw(GContext *ctx, const Slot *s);
 void comp_pressure_draw(GContext *ctx, const Slot *s);
+void comp_snow_draw(GContext *ctx, const Slot *s);
+void comp_snow_bar_draw(GContext *ctx, const Slot *s);
+void comp_snow_gauge_draw(GContext *ctx, const Slot *s);
 void comp_rain_hourly_draw(GContext *ctx, const Slot *s);
 void comp_weather_draw(GContext *ctx, const Slot *s);
 void comp_weather_temp_draw(GContext *ctx, const Slot *s);
@@ -246,6 +252,9 @@ void center_month_draw(GContext *ctx, GPoint c);
 void center_day_draw(GContext *ctx, GPoint c);
 void center_week_progress_draw(GContext *ctx, GPoint c);
 void center_pressure_draw(GContext *ctx, GPoint c);
+void center_snow_draw(GContext *ctx, GPoint c);
+void center_snow_bar_draw(GContext *ctx, GPoint c);
+void center_snow_gauge_draw(GContext *ctx, GPoint c);
 void center_rain_hourly_draw(GContext *ctx, GPoint c);
 void center_weather_draw(GContext *ctx, GPoint c);
 void center_weather_temp_draw(GContext *ctx, GPoint c);
@@ -296,7 +305,7 @@ void comp_sections(GContext *ctx, const Slot *s, bool flip, const uint8_t *argb,
 // where `v` falls in its band, no min and max. `top` ends the last band.
 void comp_band_gauge_draw(GContext *ctx, const Slot *s, int v, const Band *bands, int top, const char *caption);
 void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, int top, const char *caption);
-// No bar: an icon and a text (heart, elevation, wind).
+// No bar: an icon and a text (heart, elevation, wind, snowfall).
 void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *txt);
 // For a short text: along, "ICON ON" centered on the arc; elsewhere the icon
 // in the corner, the text on the arc on its ray from the center. The icon is
