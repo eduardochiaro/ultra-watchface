@@ -207,10 +207,11 @@
     ]
   },
   "dependencies": {
-    "@pblkit/pebble-fctx": "^2.0.0"
+    "@pblkit/pebble-fctx": "^2.1.0",
+    "@pblkit/pebble-frame-cache": "^1.0.0"
   },
   "devDependencies": {
-    "@pblkit/pebble-fctx-compiler": "^2.0.1",
+    "@pblkit/pebble-fctx-compiler": "^2.0.2",
     "opentype.js": "^2.0.0",
     "svg-path-parser": "^1.1.0"
   }

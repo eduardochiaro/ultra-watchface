@@ -5,6 +5,7 @@
 #include "lang.h"
 #include "message.h"
 #include "complications/complications.h"
+#include <@pblkit/pebble-frame-cache/frame_cache.h>
 
 // Dial geometry, tuned per screen.
 #if defined(PBL_PLATFORM_GABBRO)   // 260x260 round: corner arcs hug the edge
@@ -124,12 +125,11 @@ static Window *s_window;
 static Layer *s_layer;
 // The face minus the hands, copied in under them every tick and drawn again
 // only when what it shows changed: a message, or a shown complication's stamp.
-// Text is the costly part to draw. Kept as runs of one color, a row at a time:
-// a face is mostly flat, some 11KB. fctx takes half a byte per screen pixel while it
-// draws, so the cache is let go before the face is drawn and made again after
+// Text is the costly part to draw. A face is mostly flat, and compresses to
+// some 11KB. fctx takes half a byte per screen pixel while it draws, so the cache is let go before the face is drawn and made again after
 // it. Hands fctx draws need that room on every tick: without it the cache is
 // kept only with plain line hands. Black and white: the frame buffer as it is, 3KB.
-static uint8_t *s_cache;   // NULL = no room: draw it all every tick
+static FrameCache *s_cache;   // NULL = no room: draw it all every tick
 // The hour and minute hands are in the cache too: with seconds running they
 // would be drawn 60 times for each time they move.
 static bool s_baked;
@@ -691,81 +691,13 @@ static void draw_second_pin(GContext *ctx, GPoint c, int32_t sa) {
   graphics_fill_circle(ctx, c, 2);
 }
 
-#if defined(PBL_BW)
-// The frame buffer's bytes into `out`, if there is one. Returns their size.
-static int pack(GBitmap *fb, uint8_t *out) {
-  int size = gbitmap_get_bytes_per_row(fb) * gbitmap_get_bounds(fb).size.h;
-  if (out) {
-    memcpy(out, gbitmap_get_data(fb), size);
-  }
-  return size;
-}
-
-static void unpack(GBitmap *fb, const uint8_t *p) {
-  memcpy(gbitmap_get_data(fb), p, pack(fb, NULL));
-}
-#else
-// The frame buffer as (length, color) runs, none across a row's end, into `out`
-// if there is one. Returns their size. Rows are clipped on round screens.
-static int pack(GBitmap *fb, uint8_t *out) {
-  int rows = gbitmap_get_bounds(fb).size.h, size = 0;
-  for (int y = 0; y < rows; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    for (int x = row.min_x; x <= row.max_x; size += 2) {
-      int n = 1;
-      while (n < 255 && x + n <= row.max_x && row.data[x + n] == row.data[x]) {
-        n++;
-      }
-      if (out) {
-        out[size] = n;
-        out[size + 1] = row.data[x];
-      }
-      x += n;
-    }
-  }
-  return size;
-}
-
-static void unpack(GBitmap *fb, const uint8_t *p) {
-  int rows = gbitmap_get_bounds(fb).size.h;
-  for (int y = 0; y < rows; y++) {
-    GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
-    for (int x = row.min_x; x <= row.max_x; p += 2) {
-      memset(row.data + x, p[1], p[0]);
-      x += p[0];
-    }
-  }
-}
-#endif
-
 // The face just drawn into s_cache, if it leaves the hands their room.
 static void save_cache(GContext *ctx) {
-  GBitmap *fb = graphics_capture_frame_buffer(ctx);
-  if (!fb) {
-    return;
-  }
-  GSize screen = gbitmap_get_bounds(fb).size;
   // Line hands, and hands already in it, need no fctx over the cache, its buffer
   // half a byte a pixel (a bit on black and white); seconds in a subdial do.
   bool lines = s_baked || (plain(g_settings.hands) && plain(minute_style()) && !center_has_seconds());
-  int size = pack(fb, NULL);
-  if ((int)heap_bytes_free() > size + CACHE_HEADROOM + (lines ? 0 : screen.w * screen.h / PBL_IF_BW_ELSE(8, 2))) {
-    s_cache = malloc(size);
-  }
-  if (s_cache) {
-    pack(fb, s_cache);
-  }
-  graphics_release_frame_buffer(ctx, fb);
-}
-
-// s_cache back over the whole frame buffer.
-static void draw_cache(GContext *ctx) {
-  GBitmap *fb = graphics_capture_frame_buffer(ctx);
-  if (!fb) {
-    return;
-  }
-  unpack(fb, s_cache);
-  graphics_release_frame_buffer(ctx, fb);
+  int fctx = PBL_DISPLAY_WIDTH * PBL_DISPLAY_HEIGHT / PBL_IF_BW_ELSE(8, 2);
+  s_cache = frame_cache_create(ctx, CACHE_HEADROOM + (lines ? 0 : fctx));
 }
 
 #if defined(RING_COMP) || !defined(LITE)
@@ -994,10 +926,8 @@ static void update_proc(Layer *layer, GContext *ctx) {
     s_stale = s_stale || s_baked || stamp != s_stamp;
     s_stamp = stamp;
   }
-  if (s_cache && !s_stale) {
-    draw_cache(ctx);
-  } else {
-    free(s_cache);
+  if (s_stale || !frame_cache_draw(s_cache, ctx)) {
+    frame_cache_destroy(s_cache);
     s_cache = NULL;
     draw_face(ctx, b, c);
     if (bake) {
@@ -1331,7 +1261,7 @@ static void window_load(Window *window) {
 
 static void window_unload(Window *window) {
   layer_destroy(s_layer);
-  free(s_cache);
+  frame_cache_destroy(s_cache);
   s_cache = NULL;
   draw_deinit();
 }
