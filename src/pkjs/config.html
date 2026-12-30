@@ -747,6 +747,15 @@
 	});
 	// weather_icon() in weather.c, icons in ICON_SUN.. order
 	var CONDITION_ICON = ["sun", "moon", "sun_cloud", "moon_cloud", "cloud", "fog", "rain", "snow", "storm"][weather.CONDITION];
+	// steps_short() in steps.c: "940", "6.2k", "12k"
+	function stepsShort() { return STEPS >= 10000 ? Math.trunc(STEPS / 1000) + "k" : STEPS >= 1000 ? (Math.trunc(STEPS / 100) / 10).toFixed(1) + "k" : String(STEPS); }
+	// Steps, distance and calories as a gauge or a text, by id: `label` in a corner (`text` its text kind's), `value` and `unit` in a subdial
+	function goalKind(id) {
+		var mi = settings.UNITS === 1, kcal = String(id < 76 ? KCAL : KCAL_ACTIVE);
+		return id < 72 ? { icon: "footprints", color: "#00FF00", cols: ["#00AA00", "#00FF00"], label: String(STEPS), value: stepsShort() } :
+			id < 74 ? { icon: "runner", color: "#00AA00", cols: ["#005500", "#00AA00"], label: distance() + (mi ? "mi" : "km"), value: distance(), unit: mi ? "mi" : "km" } :
+			{ icon: "flame", color: "#FF5500", cols: ["#FFAA00", "#FF5500", "#FF0000"], label: kcal, text: kcal + " KCAL", value: kcal, unit: "kcal" };
+	}
 	function stepPct() { return Math.trunc(STEPS * 100 / settings.STEP_GOAL); }
 	// BANDS in aqi.c
 	var AQI = weather.AQI === undefined ? -1 : weather.AQI;
@@ -1100,6 +1109,14 @@
 			shadedArc(s, left, 100, bandCols(bands));
 			dot(s, left ? 100 - pct : pct);
 		}
+		// comp_goal_gauge_draw: laid out like bar, the arc whole and shaded, a thumb at the step goal's progress
+		function goalGauge(s0, goal) {
+			var s = Object.assign({}, s0), left = leftEnd(s), pct = clamp(stepPct());
+			compIcon(s, goal.icon, goal.color);
+			fitLabel(s, left, goal.label, slen(s) / 2);
+			shadedArc(s, left, 100, goal.cols);
+			dot(s, left ? 100 - pct : pct);
+		}
 		// comp_range_draw: min on the left end, max on the right, thumb at pct (< 0: bare track), value centered
 		function rangeGauge(s0, pct, min, max, value, cols) {
 			var s = { a0: s0.a0, a1: s0.a1, c0: s0.c0, c1: s0.c1, r: s0.r, t: s0.t, along: s0.along, ring: s0.ring }, lo = leftEnd(s), cap = fitCap(value, g.TEXT + 2, slen(s0));
@@ -1252,7 +1269,7 @@
 			s = Object.assign({}, s);
 			var id = settings[k];
 			if (id === 1) {
-				bar(s, stepPct(), C.green, String(STEPS), "runner");
+				bar(s, stepPct(), C.green, String(STEPS), "footprints");
 			}
 			// conditions.c: the icon toward the corner, "21° CLOUDY" along the arc; round: the icon leads it
 			if ((id === 12 || id === 40) && CONDITION_ICON) {
@@ -1359,6 +1376,14 @@
 			}
 			if (id === 29 || id === 30) {
 				bar(s, stepPct(), "#FF5500", String(id === 30 ? KCAL_ACTIVE : KCAL), "flame");  // the step goal's progress
+			}
+			if (id >= 70 && id <= 77) {
+				var goal = goalKind(id);
+				if (id % 2) {
+					iconText(s, goal.icon, goal.text || goal.label, goal.color);
+				} else {
+					goalGauge(s, goal);
+				}
 			}
 			if (id === 25) {
 				iconText(s, "wind", wind() >= 0 ? wind() + (settings.UNITS === 1 ? "mph" : "km/h") + " " + windFrom() : "--", C.picton);
@@ -1909,6 +1934,12 @@
 			// center_band_gauge_draw: no min and max
 			27: function (c) { subRange(c, bandPct(AQI, AQI_BANDS, 500), "", "", AQI >= 0 ? String(AQI) : "--", "AQI", bandCols(AQI_BANDS)); },
 			28: function (c) { subRange(c, bandPct(UV, UV_BANDS, 11), "", "", UV >= 0 ? String(UV) : "--", "UV", bandCols(UV_BANDS)); },
+			// center_steps_draw: the step goal around the ring, the count in the middle ("940", "6.2k", "12k"), footprints in the gap
+			1: function (c) {
+				gauge(c, stepPct(), C.green);
+				fit(stepsShort(), [c[0], c[1] - 1], ST + 2, INNER, C.white);
+				icon("footprints", [c[0], c[1] + SL + 2], 10, C.green);
+			},
 			// center_calories_draw: the step goal around the ring, the unit over the value, a flame in the gap
 			29: function (c, t, kcal) {
 				gauge(c, stepPct(), "#FF5500");
@@ -2048,6 +2079,28 @@
 				});
 			}
 		};
+		[70, 71, 72, 73, 74, 75, 76, 77].forEach(function (id) {
+			SUBDIAL[id] = function (c) {
+				var goal = goalKind(id), unit = goal.unit;
+				if (id % 2) {  // center_icon_text_draw
+					icon(goal.icon, [c[0], c[1] - g.SUB_R + 3], 10, goal.color);
+					fit(goal.value, [c[0], c[1] + (unit ? 2 : 4)], ST + (unit ? 2 : 4), 2 * g.SUB_R - 4, C.white);
+					if (unit) {
+						text(unit, [c[0], c[1] + SL + 2], SS + 1, C.white, 0);
+					}
+					return;
+				}
+				// center_goal_gauge_draw: no unit on the small screens
+				unit = g.SUB_R < 16 ? null : unit;
+				subShaded(c, 100, goal.cols);
+				thumb(c, stepPct(), C.white);
+				if (unit) {
+					text(unit.toUpperCase(), [c[0], c[1] - 7], SS - 1, C.white, 0);
+				}
+				fit(goal.value, [c[0], c[1] + (unit ? 2 : -1)], ST + (unit ? 1 : 2), INNER, C.white);
+				icon(goal.icon, [c[0], c[1] + SL + 2], 10, goal.color);
+			};
+		});
 		var SUBDIAL_AT = { CENTER_T: [cx, cy - g.SUB_D], CENTER_L: [cx - g.SUB_D, cy], CENTER_R: [cx + g.SUB_D, cy], CENTER_B: [cx, cy + g.SUB_D] };
 		// draw_zoom(): grown around the face center to fill the ring's
 		out.push('<g transform="translate(' + cx + " " + cy + ") scale(" + f(reach.center / g.INNER_R) + ") translate(" + -cx + " " + -cy + ')">');

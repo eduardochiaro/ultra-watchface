@@ -4,7 +4,7 @@ An analog watchface for Pebble with eight complications you choose yourself. Fou
 
 Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Time, Time Round, Pebble 2 and Pebble 2 Duo with the four subdials, the dial filling the screen.
 
-- **Eight slots, your pick.** Steps, distance, calories, active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), today's snowfall (as an amount, a bar or a gauge), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, a value from any JSON API, or a reading from any plugin in the Pebble app (the next calendar event, the phone's battery and more).
+- **Eight slots, your pick.** Steps, distance and calories (each as a bar, a gauge or text), active minutes, sleep, heart rate, battery, the date in eight formats, the week, year, month, week and day progress, days until or since a date, temperature (with today's range, alone, or feels like), rain (today or by the hour), today's snowfall (as an amount, a bar or a gauge), humidity, wind, air quality and UV index (as sections or a gauge), pressure, elevation, location, sunrise and sunset, moon phase, digital time, other time zones, .beat time, current weather, your own text, a value from any JSON API, or a reading from any plugin in the Pebble app (the next calendar event, the phone's battery and more).
 - **Joined corners.** Let one corner's bar run on into its neighbor: one long gauge across the top or bottom, or, on the Round 2, up a side or all the way round.
 - **Five color schemes.** Black, White, two monochromes, or Accent: any background and accent from the watch's 64 colors.
 - **Twelve rings.** Standard, Classic, Minimal, Sport, Chronograph, Roman, Tachymeter, Compass, Dive, Railroad, 24-hour or Markers, the banded ones in a color you pick.
@@ -90,7 +90,7 @@ Runs on the Pebble Time 2 and Time Round 2 with all eight, and on the Pebble Tim
 | Language | Auto (the watch's language), English, French, German, Dutch, Italian or Spanish: the face's words (weekdays, months, conditions, captions, compass points) and the settings page. The city search answers in it too. |
 | Units | °C, km, km/h and hPa, or °F, miles, mph and inHg. |
 | Week starts on | Monday, Sunday or Saturday. The Week complication's first section, Week progress and the week number follow it. |
-| Daily step goal | 1,000 to 30,000 steps. Fills the steps, distance and calories gauges. |
+| Daily step goal | 1,000 to 30,000 steps. The bars and gauges of steps, distance and calories all go by it. |
 | Seconds hand | Off by default. Uses more battery. It rests during Quiet Time and at 20% battery or less. |
 | Sweeping seconds | With the seconds hand on: it glides instead of ticking, 8 steps a second. Drains the battery much faster. Not on the Pebble 2 and Pebble 2 Duo, nor on the Pebble Time Round with a Seconds subdial. |
 | Shake to hide hands | Experimental. Off by default. Shake the watch twice to hide the hands for 5 seconds, so the center complications show whole. |
@@ -142,7 +142,9 @@ The Pebble app sends a reading when it changes; nothing is polled. Without plugi
 ### Good to know
 - When you install Ultra, the new Pebble app asks for the weather and city search services, your location and health. The rest is optional, and you can allow it then or when Ultra first uses it: the air quality and place-name services, and your calendar. The settings page's font is optional too, but is only asked about then; without it the page uses the phone's own font. A custom complication's site is asked about the first time it is fetched; until you allow it, it shows `--`.
 - Weather, rain, snowfall, humidity, wind, air quality, UV, pressure, elevation, location and sunrise/sunset need location access for the Pebble app and a connection to your phone.
+- **Steps**, **Distance** and **Calories** come in three kinds. **Bar** fills toward the daily step goal; **Gauge** marks how far along it you are with a dot; **Text** is the icon and the value alone. Distance and calories have no goal of their own.
 - Calories come as a total (active and resting, so it grows even with no steps) or active only.
+- A subdial shortens steps from 1,000 on: "6.2k", and "12k" from 10,000. It rounds down. Corners and the ring show the whole count.
 - **Week** shows the week as seven sections from the day it starts on, lit up to today, with the weekday and the day. **Progress** is a bar of how much of the year, month, week (from the day it starts on) or day is gone.
 - **Snowfall today** is the forecast for the whole day, midnight to midnight, in cm or inches: what has fallen and what is still to come. **Bar** shows that total and fills with how much of it has fallen so far; **Gauge** runs from 0 to that total and marks and shows what has fallen. Both go by the forecast, as of the last weather refresh, and are empty on a day with no snow.
 - **Pressure** is at sea level. A subdial shows it on a barometer's scale from 970 to 1050 hPa (28.6 to 31.0 inHg).

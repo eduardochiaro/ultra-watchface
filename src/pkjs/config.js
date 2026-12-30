@@ -46,6 +46,7 @@ var ALARM_PLATFORMS = ['emery', 'flint', 'gabbro'];
 
 // Subdials have their own designs, so their own list.
 var CENTER_COMPLICATIONS = [
+  { group: 'Activity', label: 'Steps', value: 1 },
   { group: 'Activity', label: 'Distance', value: 9 },
   { group: 'Activity', label: 'Calories', value: 29 },
   { group: 'Activity', label: 'Active minutes', value: 34 },
@@ -87,12 +88,15 @@ var CENTER_COMPLICATIONS = [
 // a ComplicationId of its own, saved as the place's: the watch knows no families.
 // The first is the one listed in COMPLICATIONS.
 var VARIANTS = [
+  [{ label: 'Bar', value: 1 }, { label: 'Gauge', value: 70 }, { label: 'Text', value: 71 }], // Steps
+  [{ label: 'Bar', value: 9 }, { label: 'Gauge', value: 72 }, { label: 'Text', value: 73 }], // Distance
   [{ label: 'Today', value: 2 }, { label: 'Now', value: 46 }, { label: 'Feels like', value: 47 }], // Temperature
   [{ label: 'Today', value: 4 }, { label: 'Hourly', value: 39 }],     // Chance of rain
   [{ label: 'Amount', value: 67 }, { label: 'Bar', value: 68 }, { label: 'Gauge', value: 69 }], // Snowfall today
   [{ label: 'Sections', value: 7 }, { label: 'Gauge', value: 27 }],   // Air quality
   [{ label: 'Sections', value: 11 }, { label: 'Gauge', value: 28 }],  // UV index
-  [{ label: 'Total', value: 29 }, { label: 'Active', value: 30 }],    // Calories
+  [{ label: 'Total, bar', value: 29 }, { label: 'Total, gauge', value: 74 }, { label: 'Total, text', value: 75 },
+    { label: 'Active, bar', value: 30 }, { label: 'Active, gauge', value: 76 }, { label: 'Active, text', value: 77 }], // Calories
   [{ label: 'Icon', value: 12 }, { label: 'Icon + temp', value: 40 }], // Weather
   [{ label: 'Year', value: 38 }, { label: 'Month', value: 42 }, { label: 'Week', value: 45 }, { label: 'Day', value: 43 }], // Progress
   [{ label: 'Leading zero', value: 48 }, { label: 'No leading zero', value: 49 }], // Hours

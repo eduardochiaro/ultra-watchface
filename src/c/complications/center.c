@@ -22,6 +22,7 @@ static const Subdial SUBDIAL[COMP_COUNT] = {
   [COMP_TEMP] = center_temp_draw, [COMP_TEMP_NOW] = center_temp_now_draw, [COMP_FEELS] = center_feels_draw,
   [COMP_RAIN] = center_rain_draw, [COMP_AQI] = center_aqi_draw,
   [COMP_BATTERY] = center_battery_draw, [COMP_HEART] = center_heart_draw,
+  [COMP_STEPS] = center_steps_draw,
   [COMP_DISTANCE] = center_distance_draw, [COMP_ELEVATION] = center_elevation_draw, [COMP_UV] = center_uv_draw,
   [COMP_WEATHER] = center_weather_draw, [COMP_WEATHER_TEMP] = center_weather_temp_draw,
   [COMP_HUMIDITY] = center_humidity_draw,
@@ -44,6 +45,10 @@ static const Subdial SUBDIAL[COMP_COUNT] = {
   [COMP_BLUETOOTH] = center_bluetooth_draw, [COMP_QUIET] = center_quiet_draw,
   [COMP_SNOW] = center_snow_draw, [COMP_SNOW_BAR] = center_snow_bar_draw,
   [COMP_SNOW_GAUGE] = center_snow_gauge_draw,
+  [COMP_STEPS_GAUGE] = center_steps_gauge_draw, [COMP_STEPS_TEXT] = center_steps_text_draw,
+  [COMP_DISTANCE_GAUGE] = center_distance_gauge_draw, [COMP_DISTANCE_TEXT] = center_distance_text_draw,
+  [COMP_CALORIES_GAUGE] = center_calories_gauge_draw, [COMP_CALORIES_TEXT] = center_calories_text_draw,
+  [COMP_CALORIES_ACTIVE_GAUGE] = center_calories_active_gauge_draw, [COMP_CALORIES_ACTIVE_TEXT] = center_calories_active_text_draw,
 };
 
 // The subdial at CenterPos `i`.

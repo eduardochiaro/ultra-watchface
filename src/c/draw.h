@@ -126,8 +126,9 @@ void slot_dot(GContext *ctx, const Slot *s, int pct, int r, int edge, GColor fil
 #define ICON_QUIET_FILL "\uE015"  // its insides, drawn under it
 #define ICON_ALARM      "\uE016"  // an alarm clock, from PebbleOS iconography
 #define ICON_ALARM_FILL "\uE017"
+#define ICON_FOOTPRINTS "\uE018"
 // Not an icon: a "%" 3/4 the size, for a subdial's value.
-#define SMALL_PCT     "\uE018"
+#define SMALL_PCT     "\uE019"
 // A corner's "%": gabbro's is the small one too.
 #if defined(PBL_ROUND)
 #define CORNER_PCT    SMALL_PCT

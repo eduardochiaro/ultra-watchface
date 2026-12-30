@@ -18,6 +18,8 @@ Customizations to consider. Tick one off when it ships, and add it to [CHANGELOG
 ## Subdials and corners
 
 - [x] Calories bar, filled by the step goal like distance (1.6.0)
+- [x] Steps subdial (3.6.0)
+- [x] Steps, distance and calories as a bar, a gauge or text (3.6.0)
 - [ ] Joined corners show more: a complication run across two or more corners uses the extra room for more info
 
 ## New complications

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.6.0
+
+- **Steps in the center:** the subdials can show your steps too, like the corners: the step goal around the ring and the count in the middle, short to fit ("940", "6.2k", "12k").
+- **Bar, Gauge or Text:** steps, distance and calories get a kind picker, in corners, subdials and the ring complication. **Bar** is the one you know, filling toward the daily step goal. **Gauge** marks how far along the goal you are with a dot on a colored arc. **Text** is the icon and the value, no arc. Calories have all three for the total and for active only.
+- **Footprints for steps:** steps have their own icon, so they no longer look like distance, which keeps the runner.
+
 ## 3.5.0
 
 - **Saved faces:** keep up to 8 faces in Settings, each with a small preview and a name, and tap one to bring it back. A face keeps its complications, colors, ring, hands and seconds; units, language, weather, step goal and battery saver are shared by all of them. They are kept on the phone.

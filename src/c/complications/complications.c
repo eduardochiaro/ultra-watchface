@@ -43,6 +43,14 @@ static const ComplicationDraw DRAW[COMP_COUNT] = {
   [COMP_SNOW]    = comp_snow_draw,
   [COMP_SNOW_BAR] = comp_snow_bar_draw,
   [COMP_SNOW_GAUGE] = comp_snow_gauge_draw,
+  [COMP_STEPS_GAUGE] = comp_steps_gauge_draw,
+  [COMP_STEPS_TEXT] = comp_steps_text_draw,
+  [COMP_DISTANCE_GAUGE] = comp_distance_gauge_draw,
+  [COMP_DISTANCE_TEXT] = comp_distance_text_draw,
+  [COMP_CALORIES_GAUGE] = comp_calories_gauge_draw,
+  [COMP_CALORIES_TEXT] = comp_calories_text_draw,
+  [COMP_CALORIES_ACTIVE_GAUGE] = comp_calories_active_gauge_draw,
+  [COMP_CALORIES_ACTIVE_TEXT] = comp_calories_active_text_draw,
 };
 
 void complication_draw(ComplicationId id, GContext *ctx, const Slot *s) {
@@ -129,17 +137,25 @@ uint32_t complication_stamp(ComplicationId id, const struct tm *t) {
       }
       return shown;
     }
+    case COMP_STEPS_GAUGE:
+    case COMP_STEPS_TEXT:
     case COMP_STEPS: {
       return health(HealthMetricStepCount);
     }
     // Distance and calories have the step goal's bar, a % at a time. The distance
     // shows 0.1 km. Resting calories tick up all day: KCAL_STEP of them at a time.
+    case COMP_DISTANCE_GAUGE:
+    case COMP_DISTANCE_TEXT:
     case COMP_DISTANCE: {
       return step_pct() + health(HealthMetricWalkedDistanceMeters) / 100;
     }
+    case COMP_CALORIES_GAUGE:
+    case COMP_CALORIES_TEXT:
     case COMP_CALORIES: {
       return step_pct() + (health(HealthMetricActiveKCalories) + health(HealthMetricRestingKCalories)) / KCAL_STEP;
     }
+    case COMP_CALORIES_ACTIVE_GAUGE:
+    case COMP_CALORIES_ACTIVE_TEXT:
     case COMP_CALORIES_ACTIVE: {
       return step_pct() + health(HealthMetricActiveKCalories);
     }
@@ -418,6 +434,42 @@ void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, i
     snprintf(value, sizeof(value), "%d", v);
   }
   center_range_draw(ctx, c, pct, "", "", value, caption, fill, n);
+}
+
+void comp_goal_gauge_draw(GContext *ctx, const Slot *slot, const char *label, const char *icon, GColor color,
+                          const uint8_t *fill, int n) {
+  int pct = clamp_i32(step_pct(), 0, 100);
+  Slot s = *slot;
+  int left = slot_left_end(&s);
+  comp_icon(ctx, &s, icon, color);
+  char buf[16];
+  int size = comp_fit_text(&s, buf, sizeof(buf), label, COMP_TEXT, slot_len(&s) / 2);
+  comp_label(ctx, &s, left, buf, size, GColorWhite);
+  shaded_arc(ctx, &s, left, 100, fill, n);
+  slot_dot(ctx, &s, left ? 100 - pct : pct, s.thickness / 2, 2, GColorWhite, GColorBlack);
+}
+
+void center_goal_gauge_draw(GContext *ctx, GPoint c, const char *value, const char *unit, const char *icon,
+                            GColor color, const uint8_t *fill, int n) {
+  Slot s = center_ring(c);
+  shaded_arc(ctx, &s, false, 100, fill, n);
+  slot_dot(ctx, &s, clamp_i32(step_pct(), 0, 100), SUB_T / 2 + 1, 1, GColorWhite, GColorBlack);
+  if (SUB_R < 16) {  // the small screens: it would run into the ring
+    unit = NULL;
+  }
+  if (unit) {
+    text_draw(ctx, unit, GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
+  }
+  center_fit_text(ctx, value, GPoint(c.x, c.y + (unit ? 2 : -1)), SUB_TEXT + (unit ? 1 : 2), 2 * SUB_R - SUB_T - 4, GColorWhite);
+  text_draw(ctx, icon, GPoint(c.x, c.y + SUB_LOW + 2), 10, color);
+}
+
+void center_icon_text_draw(GContext *ctx, GPoint c, const char *icon, GColor color, const char *value, const char *unit) {
+  text_draw(ctx, icon, GPoint(c.x, c.y - SUB_R + 3), 10, color);
+  center_fit_text(ctx, value, GPoint(c.x, c.y + (unit ? 2 : 4)), SUB_TEXT + (unit ? 2 : 4), 2 * SUB_R - 4, GColorWhite);
+  if (unit) {
+    text_draw(ctx, unit, GPoint(c.x, c.y + SUB_LOW + 2), SUB_SMALL + 1, GColorWhite);
+  }
 }
 
 // No bar: the text curved along the arc's middle, the icon toward the corner.

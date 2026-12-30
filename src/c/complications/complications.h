@@ -73,6 +73,14 @@ typedef enum {
   COMP_SNOW,      // today's snowfall
   COMP_SNOW_BAR,  // the same, a bar of how much of it has fallen
   COMP_SNOW_GAUGE, // what has fallen so far, on a gauge up to the day's
+  COMP_STEPS_GAUGE, // steps, distance and calories: a thumb along the step goal for the bar, or no arc
+  COMP_STEPS_TEXT,
+  COMP_DISTANCE_GAUGE,
+  COMP_DISTANCE_TEXT,
+  COMP_CALORIES_GAUGE,
+  COMP_CALORIES_TEXT,
+  COMP_CALORIES_ACTIVE_GAUGE,
+  COMP_CALORIES_ACTIVE_TEXT,
   COMP_COUNT
 } ComplicationId;
 
@@ -146,6 +154,14 @@ void comp_pressure_draw(GContext *ctx, const Slot *s);
 void comp_snow_draw(GContext *ctx, const Slot *s);
 void comp_snow_bar_draw(GContext *ctx, const Slot *s);
 void comp_snow_gauge_draw(GContext *ctx, const Slot *s);
+void comp_steps_gauge_draw(GContext *ctx, const Slot *s);
+void comp_steps_text_draw(GContext *ctx, const Slot *s);
+void comp_distance_gauge_draw(GContext *ctx, const Slot *s);
+void comp_distance_text_draw(GContext *ctx, const Slot *s);
+void comp_calories_gauge_draw(GContext *ctx, const Slot *s);
+void comp_calories_text_draw(GContext *ctx, const Slot *s);
+void comp_calories_active_gauge_draw(GContext *ctx, const Slot *s);
+void comp_calories_active_text_draw(GContext *ctx, const Slot *s);
 void comp_rain_hourly_draw(GContext *ctx, const Slot *s);
 void comp_weather_draw(GContext *ctx, const Slot *s);
 void comp_weather_temp_draw(GContext *ctx, const Slot *s);
@@ -219,6 +235,7 @@ void center_battery_draw(GContext *ctx, GPoint c);
 void center_rain_draw(GContext *ctx, GPoint c);
 void center_aqi_draw(GContext *ctx, GPoint c);
 void center_heart_draw(GContext *ctx, GPoint c);
+void center_steps_draw(GContext *ctx, GPoint c);
 void center_distance_draw(GContext *ctx, GPoint c);
 void center_elevation_draw(GContext *ctx, GPoint c);
 void center_uv_draw(GContext *ctx, GPoint c);
@@ -255,6 +272,14 @@ void center_pressure_draw(GContext *ctx, GPoint c);
 void center_snow_draw(GContext *ctx, GPoint c);
 void center_snow_bar_draw(GContext *ctx, GPoint c);
 void center_snow_gauge_draw(GContext *ctx, GPoint c);
+void center_steps_gauge_draw(GContext *ctx, GPoint c);
+void center_steps_text_draw(GContext *ctx, GPoint c);
+void center_distance_gauge_draw(GContext *ctx, GPoint c);
+void center_distance_text_draw(GContext *ctx, GPoint c);
+void center_calories_gauge_draw(GContext *ctx, GPoint c);
+void center_calories_text_draw(GContext *ctx, GPoint c);
+void center_calories_active_gauge_draw(GContext *ctx, GPoint c);
+void center_calories_active_text_draw(GContext *ctx, GPoint c);
 void center_rain_hourly_draw(GContext *ctx, GPoint c);
 void center_weather_draw(GContext *ctx, GPoint c);
 void center_weather_temp_draw(GContext *ctx, GPoint c);
@@ -307,6 +332,15 @@ void comp_band_gauge_draw(GContext *ctx, const Slot *s, int v, const Band *bands
 void center_band_gauge_draw(GContext *ctx, GPoint c, int v, const Band *bands, int top, const char *caption);
 // No bar: an icon and a text (heart, elevation, wind, snowfall).
 void comp_icon_text(GContext *ctx, const Slot *s, const char *icon, GColor color, const char *txt);
+// Steps, distance and calories as a gauge: laid out like comp_fill_gauge, the
+// arc whole in `n` shades of `fill`, a thumb at the step goal's progress.
+void comp_goal_gauge_draw(GContext *ctx, const Slot *s, const char *label, const char *icon, GColor color,
+                          const uint8_t *fill, int n);
+// In a subdial: the unit (or NULL) over the value but on the small screens, the icon in the ring's gap.
+void center_goal_gauge_draw(GContext *ctx, GPoint c, const char *value, const char *unit, const char *icon,
+                            GColor color, const uint8_t *fill, int n);
+// No ring: the icon, the value big under it, the unit (or NULL) below.
+void center_icon_text_draw(GContext *ctx, GPoint c, const char *icon, GColor color, const char *value, const char *unit);
 // For a short text: along, "ICON ON" centered on the arc; elsewhere the icon
 // in the corner, the text on the arc on its ray from the center. The icon is
 // over `fill` (a glyph of its insides, NULL: none) in `fill_color`.

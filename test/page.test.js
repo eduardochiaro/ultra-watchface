@@ -729,6 +729,34 @@ svg = screen();
 assert.ok(svg.indexOf('>0cm</text>') > 0 && svg.indexOf('stroke="#0055ff"') < 0, 'snowfall gauge, no snow today: a bare track');
 assert.deepStrictEqual([config.family(68), config.family(69)], [67, 67]);
 
+// Steps subdial: the count in thousands and footprints, not Distance's runner, offered in the center pickers
+load({ settings: { SLOT_TL: 0, SLOT_TR: 0, SLOT_BL: 0, SLOT_BR: 0, CENTER_T: 1, CENTER_L: 0, CENTER_R: 0, CENTER_B: 0 }, platform: 'emery' });
+svg = screen();
+assert.ok(svg.indexOf('>6.2k</text>') > 0 && svg.indexOf('>6240</text>') < 0 && svg.indexOf(ctx.ICONS.footprints) > 0 && svg.indexOf(ctx.ICONS.runner) < 0, 'steps subdial');
+assert.ok(els.centers.innerHTML.indexOf('<option value="1" selected>Steps</option>') > 0, 'steps in the center pickers');
+
+// Steps, distance and calories as a gauge (a thumb, no track) and as a text (no arc), corner and subdial
+var EMPTY = { HANDS: 6, MINUTE_HANDS: 0, SLOT_TL: 0, SLOT_TR: 0, SLOT_BL: 0, SLOT_BR: 0, CENTER_T: 0, CENTER_L: 0, CENTER_R: 0, CENTER_B: 0 };
+[[1, 70, 71, 'footprints', '6240', '6240', '6.2k', ''], [9, 72, 73, 'runner', '3.9km', '3.9km', '3.9', 'km'],
+  [29, 74, 75, 'flame', '1480', '1480 KCAL', '1480', 'kcal'], [30, 76, 77, 'flame', '310', '310 KCAL', '310', 'kcal']].forEach(function (t) {
+  function shown(settings) {
+    var ctx = load({ settings: Object.assign({}, EMPTY, settings), platform: 'emery' }), svg = screen();
+    assert.ok(svg.indexOf(ctx.ICONS[t[3]]) > 0, t[3] + ': its icon');
+    return svg;
+  }
+  var bar = shown({ SLOT_TL: t[0] }), gauge = shown({ SLOT_TL: t[1] }), text = shown({ SLOT_TL: t[2] });
+  assert.ok(bar.indexOf('stroke="#000055" stroke-width="6"') > 0 && gauge.indexOf('stroke="#000055" stroke-width="6"') < 0 && gauge.indexOf('stroke-width="6"') > 0 && gauge.indexOf('>' + t[4] + '</text>') > 0, t[1] + ': gauge corner');
+  assert.ok(text.indexOf('stroke-width="6"') < 0 && text.indexOf('>' + t[5] + '</text>') > 0, t[2] + ': text corner');
+  gauge = shown({ CENTER_T: t[1] });
+  assert.ok(gauge.indexOf('>' + t[6] + '</text>') > 0 && (!t[7] || gauge.indexOf('>' + t[7].toUpperCase() + '</text>') > 0), t[1] + ': gauge subdial');
+  text = shown({ CENTER_T: t[2] });
+  assert.ok(text.indexOf('>' + t[6] + '</text>') > 0 && (!t[7] || text.indexOf('>' + t[7] + '</text>') > 0), t[2] + ': text subdial');
+  assert.deepStrictEqual([config.family(t[1]), config.family(t[2])], [t[0] === 30 ? 29 : t[0], t[0] === 30 ? 29 : t[0]], 'kinds of the one listed');
+});
+
+load({ settings: Object.assign({}, EMPTY, { CENTER_T: 74 }), platform: 'basalt' });
+assert.ok(screen().indexOf('>1480</text>') > 0 && screen().indexOf('>KCAL</text>') < 0, 'calories gauge, small screens: no unit');
+
 // Active calories: its own complication, corner and subdial
 load({ settings: { SLOT_TL: 30, CENTER_T: 30 }, platform: 'emery' });
 assert.ok(screen().split('>310</text>').length - 1 === 2 && screen().indexOf('1480') < 0, 'active calories');
@@ -796,7 +824,7 @@ assert.ok(svg.indexOf('>Hello there</text>') > 0 && svg.indexOf('>12</text>') < 
 assert.ok(els['ring-sum'].textContent === 'Classic' && els['ring-comp-sum'].textContent === 'Text' && !els['ring-comp-row'].hidden, 'ring complication row in Face');
 load({ settings: { SLOT_RING: 1, RING: 2 }, platform: 'diorite' });
 svg = screen();
-assert.ok(svg.indexOf(ctx.ICONS.runner) > 0 && svg.indexOf('>00</text>') < 0 && svg.indexOf('>15</text>') > 0, 'ring bar on the sport band, lite');
+assert.ok(svg.indexOf(ctx.ICONS.footprints) > 0 && svg.indexOf('>00</text>') < 0 && svg.indexOf('>15</text>') > 0, 'ring bar on the sport band, lite');
 load({ settings: { SLOT_RING: 14, TEXT_RING: 'Hello there', RING: 2 }, platform: 'gabbro' });
 assert.ok(/fill="#000000">Hello there<\/text>/.test(screen()), 'on the sport band: its white stays, the text in its ink');
 load({ settings: { SLOT_RING: 58, RING: 2 }, platform: 'emery' });
