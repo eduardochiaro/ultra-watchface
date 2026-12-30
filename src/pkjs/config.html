@@ -595,15 +595,15 @@
 	// The #defines at the top of ultra-watchface.c, complications.h and center.c.
 	// lite: the older watches, no corners. bw: black and white only.
 	var LITE = { w: 144, h: 168, DIAL_R: 66, NUM_R_BIG: 54, NUM_R: 48, NUM_BIG: 11, NUM_SMALL: 7, INNER_R: 38, CHRONO_NUM: 6, SCALE: 70,
-		SUB_D: 22, SUB_R: 11, SUB_TEXT: 6, SUB_SMALL: 5, SUB_LOW: 7, COMP_T: 4, TEXT: 7, ICON: 13, THUMB: 10, lite: true };
+		SUB_D: 22, SUB_R: 11, SUB_TEXT: 6, SUB_SMALL: 5, SUB_LOW: 7, SUB_UNIT: 7, COMP_T: 4, TEXT: 7, ICON: 13, THUMB: 10, lite: true };
 	var GEO = {
 		emery: { w: 200, h: 228, DIAL_R: 94, NUM_R_BIG: 77, NUM_R: 69, NUM_BIG: 14, NUM_SMALL: 9, INNER_R: 54, CHRONO_NUM: 8, SCALE: 100,
-			COMP_R: 108, COMP_T: 6, COMP_SPAN: 45, COMP_LEAD: 15, SUB_D: 31, SUB_R: 16, SUB_TEXT: 8, SUB_SMALL: 6, SUB_LOW: 10, TEXT: 8, ICON: 18, THUMB: 14 },
+			COMP_R: 108, COMP_T: 6, COMP_SPAN: 45, COMP_LEAD: 15, SUB_D: 31, SUB_R: 16, SUB_TEXT: 8, SUB_SMALL: 6, SUB_LOW: 10, SUB_UNIT: 7, TEXT: 8, ICON: 18, THUMB: 14 },
 		// round: no corners, so nothing sits beside the corner arcs; icons and values lead the bars
 		gabbro: { w: 260, h: 260, DIAL_R: 102, NUM_R_BIG: 81, NUM_R: 84, NUM_BIG: 18, NUM_SMALL: 12, INNER_R: 59, CHRONO_NUM: 9, SCALE: 100,
-			COMP_R: 118, COMP_T: 6, COMP_SPAN: 65, COMP_LEAD: 32.5, SUB_D: 35, SUB_R: 17, SUB_TEXT: 9, SUB_SMALL: 7, SUB_LOW: 11, TEXT: 11, ICON: 12, round: true },
+			COMP_R: 118, COMP_T: 6, COMP_SPAN: 65, COMP_LEAD: 32.5, SUB_D: 35, SUB_R: 17, SUB_TEXT: 9, SUB_SMALL: 7, SUB_LOW: 11, SUB_UNIT: 8, TEXT: 11, ICON: 12, round: true },
 		chalk: { w: 180, h: 180, DIAL_R: 83, NUM_R_BIG: 68, NUM_R: 61, NUM_BIG: 13, NUM_SMALL: 8, INNER_R: 48, CHRONO_NUM: 7, SCALE: 88,
-			SUB_D: 27, SUB_R: 14, SUB_TEXT: 7, SUB_SMALL: 6, SUB_LOW: 9, round: true, lite: true },
+			SUB_D: 27, SUB_R: 14, SUB_TEXT: 7, SUB_SMALL: 6, SUB_LOW: 9, SUB_UNIT: 7, round: true, lite: true },
 		basalt: LITE,
 		diorite: Object.assign({ bw: true }, LITE),
 		flint: Object.assign({ bw: true }, LITE)
@@ -1927,7 +1927,7 @@
 			},
 			9: function (c) {
 				gauge(c, stepPct(), C.forest);
-				text(settings.UNITS === 1 ? "MI" : "KM", [c[0], c[1] - 7], SS - 1, C.white, 0);
+				text(settings.UNITS === 1 ? "MI" : "KM", [c[0], c[1] - g.SUB_UNIT], SS - 1, C.white, 0);
 				text(distance(), [c[0], c[1] + 2], ST + 1, C.white, 0);
 				icon("runner", [c[0], c[1] + SL + 2], 10, C.forest);
 			},
@@ -1943,7 +1943,7 @@
 			// center_calories_draw: the step goal around the ring, the unit over the value, a flame in the gap
 			29: function (c, t, kcal) {
 				gauge(c, stepPct(), "#FF5500");
-				text("KCAL", [c[0], c[1] - 7], SS - 1, C.white, 0);
+				text("KCAL", [c[0], c[1] - g.SUB_UNIT], SS - 1, C.white, 0);
 				fit(String(kcal || KCAL), [c[0], c[1] + 2], ST + 1, INNER, C.white);
 				icon("flame", [c[0], c[1] + SL + 2], 10, "#FF5500");
 			},
@@ -1992,7 +1992,7 @@
 			// center_snow_bar_draw: how much of the day's has fallen around the ring, laid out like the distance
 			68: function (c) {
 				gauge(c, SNOW_PCT, C.picton);
-				text(snowUnit().toUpperCase(), [c[0], c[1] - 7], SS - 1, C.white, 0);
+				text(snowUnit().toUpperCase(), [c[0], c[1] - g.SUB_UNIT], SS - 1, C.white, 0);
 				fit(snow(SNOW), [c[0], c[1] + 2], ST + 1, INNER, C.white);
 				icon("snow", [c[0], c[1] + SL + 3], 8, C.picton);
 			},
@@ -2095,7 +2095,7 @@
 				subShaded(c, 100, goal.cols);
 				thumb(c, stepPct(), C.white);
 				if (unit) {
-					text(unit.toUpperCase(), [c[0], c[1] - 7], SS - 1, C.white, 0);
+					text(unit.toUpperCase(), [c[0], c[1] - g.SUB_UNIT], SS - 1, C.white, 0);
 				}
 				fit(goal.value, [c[0], c[1] + (unit ? 2 : -1)], ST + (unit ? 1 : 2), INNER, C.white);
 				icon(goal.icon, [c[0], c[1] + SL + 2], 10, goal.color);

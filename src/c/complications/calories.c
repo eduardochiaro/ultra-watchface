@@ -40,7 +40,7 @@ static void subdial(GContext *ctx, GPoint c, bool resting) {
   char buf[12];
   calories_text(buf, sizeof(buf), resting);
   center_gauge(ctx, c, step_pct(), GColorOrange);
-  text_draw(ctx, "KCAL", GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
+  text_draw(ctx, "KCAL", GPoint(c.x, c.y - SUB_UNIT), SUB_SMALL - 1, GColorWhite);
   center_fit_text(ctx, buf, GPoint(c.x, c.y + 2), SUB_TEXT + 1, 2 * SUB_R - SUB_T - 4, GColorWhite);
   text_draw(ctx, ICON_FLAME, GPoint(c.x, c.y + SUB_LOW + 2), 10, GColorOrange);
 }

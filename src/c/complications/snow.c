@@ -61,7 +61,7 @@ void center_snow_bar_draw(GContext *ctx, GPoint c) {
   char buf[12];
   snow_text(buf, sizeof(buf), g_weather.snow);
   center_gauge(ctx, c, snow_pct(), GColorPictonBlue);
-  text_draw(ctx, g_settings.imperial ? "IN" : "CM", GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
+  text_draw(ctx, g_settings.imperial ? "IN" : "CM", GPoint(c.x, c.y - SUB_UNIT), SUB_SMALL - 1, GColorWhite);
   center_fit_text(ctx, buf, GPoint(c.x, c.y + 2), SUB_TEXT + 1, 2 * SUB_R - SUB_T - 4, GColorWhite);
   text_draw(ctx, ICON_SNOW, GPoint(c.x, c.y + SUB_LOW + 3), 8, GColorPictonBlue);
 }

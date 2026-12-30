@@ -200,6 +200,7 @@ void center_draw(GContext *ctx, GPoint c);
 #define SUB_TEXT   9    // value
 #define SUB_SMALL  7    // caption under it
 #define SUB_LOW    11   // caption's y below the subdial center, in the ring's gap
+#define SUB_UNIT   8    // a unit's y above it, over a bar's or goal gauge's value
 #define SUB_T      3
 #elif defined(PBL_PLATFORM_EMERY)
 #define SUB_D      31
@@ -207,6 +208,7 @@ void center_draw(GContext *ctx, GPoint c);
 #define SUB_TEXT   8
 #define SUB_SMALL  6
 #define SUB_LOW    10
+#define SUB_UNIT   7
 #define SUB_T      3
 #elif defined(PBL_PLATFORM_CHALK)  // emery's at 88%
 #define SUB_D      27
@@ -214,6 +216,7 @@ void center_draw(GContext *ctx, GPoint c);
 #define SUB_TEXT   7
 #define SUB_SMALL  6
 #define SUB_LOW    9
+#define SUB_UNIT   7
 #define SUB_T      3
 #else                              // 144x168: emery's at 70%
 #define SUB_D      22
@@ -221,6 +224,7 @@ void center_draw(GContext *ctx, GPoint c);
 #define SUB_TEXT   6
 #define SUB_SMALL  5
 #define SUB_LOW    7
+#define SUB_UNIT   7
 #define SUB_T      2
 #endif
 

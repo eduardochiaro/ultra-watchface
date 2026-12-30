@@ -458,7 +458,7 @@ void center_goal_gauge_draw(GContext *ctx, GPoint c, const char *value, const ch
     unit = NULL;
   }
   if (unit) {
-    text_draw(ctx, unit, GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
+    text_draw(ctx, unit, GPoint(c.x, c.y - SUB_UNIT), SUB_SMALL - 1, GColorWhite);
   }
   center_fit_text(ctx, value, GPoint(c.x, c.y + (unit ? 2 : -1)), SUB_TEXT + (unit ? 1 : 2), 2 * SUB_R - SUB_T - 4, GColorWhite);
   text_draw(ctx, icon, GPoint(c.x, c.y + SUB_LOW + 2), 10, color);

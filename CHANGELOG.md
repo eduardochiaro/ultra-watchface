@@ -5,6 +5,7 @@
 - **Steps in the center:** the subdials can show your steps too, like the corners: the step goal around the ring and the count in the middle, short to fit ("940", "6.2k", "12k").
 - **Bar, Gauge or Text:** steps, distance and calories get a kind picker, in corners, subdials and the ring complication. **Bar** is the one you know, filling toward the daily step goal. **Gauge** marks how far along the goal you are with a dot on a colored arc. **Text** is the icon and the value, no arc. Calories have all three for the total and for active only.
 - **Footprints for steps:** steps have their own icon, so they no longer look like distance, which keeps the runner.
+- **Pebble Time Round 2:** KM, KCAL and CM in the subdials sit a pixel higher, clear of the number under them.
 
 ## 3.5.0
 

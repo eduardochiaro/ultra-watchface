@@ -44,7 +44,7 @@ void center_distance_draw(GContext *ctx, GPoint c) {
   char buf[12];
   distance_text(buf, sizeof(buf));
   center_gauge(ctx, c, step_pct(), GColorIslamicGreen);
-  text_draw(ctx, g_settings.imperial ? "MI" : "KM", GPoint(c.x, c.y - 7), SUB_SMALL - 1, GColorWhite);
+  text_draw(ctx, g_settings.imperial ? "MI" : "KM", GPoint(c.x, c.y - SUB_UNIT), SUB_SMALL - 1, GColorWhite);
   text_draw(ctx, buf, GPoint(c.x, c.y + 2), SUB_TEXT + 1, GColorWhite);
   text_draw(ctx, ICON_RUNNER, GPoint(c.x, c.y + SUB_LOW + 2), 10, GColorIslamicGreen);
 }
